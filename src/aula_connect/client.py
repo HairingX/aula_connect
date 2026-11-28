@@ -691,10 +691,16 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.mark_thread_read(thread)
 
-    async def reply(self, thread_id: int, text: str) -> None:
-        """Send plain `text` to everyone still in a thread; see `AulaProxyClient.reply`."""
+    async def reply(self, thread_id: int, text: str) -> str | None:
+        """Send plain `text` to everyone still in a thread; the id of the message sent, where Aula
+        tells it. See `AulaProxyClient.reply`."""
         await self._ensure_valid_token()
-        await self._proxy.reply(thread_id, text)
+        return await self._proxy.reply(thread_id, text)
+
+    async def mark_read_to(self, thread_id: int, message_id: str) -> None:
+        """Tell Aula the user has read a thread to a message; see `AulaProxyClient.mark_read_to`."""
+        await self._ensure_valid_token()
+        await self._proxy.mark_read_to(thread_id, message_id)
 
     async def get_profile_picture(self, child: AulaChildProfile) -> AulaProfilePicture | None:
         """The child's profile picture as Aula tells it now, its address valid for about an hour; None where it has none."""

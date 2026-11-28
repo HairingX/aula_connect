@@ -504,6 +504,59 @@ def test_a_thread_with_nothing_to_read_is_not_marked_and_a_sensitive_one_is_not_
     assert _written(aula) == []
 
 
+def test_a_reply_tells_the_id_of_the_message_sent_and_the_thread_is_marked_read_to_it() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads = [{**_thread(7, [101], "2026-12-01T08:00:00+00:00"), "read": False}]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        sent = await client.reply(7, "Tak")
+        assert sent is not None
+        await client.mark_read_to(7, sent)
+        [after] = await client.get_message_threads()
+        return sent, after
+
+    (sent, after), aula, _ = _run(arrange, act)
+    assert sent == aula.messages[7][-1]["id"]
+    assert after.read
+    assert _written(aula) == ["messaging.reply", "messaging.setLastReadMessage"]
+
+
+_NO_MESSAGE: list[object] = [{"status": {"code": 0, "message": "OK"}}, {"data": [{}]}, {"data": [{"id": ""}]}, {"data": []}, {"data": {}}, ["no"]]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    _NO_MESSAGE,
+    ids=["no data", "no id", "empty id", "no message", "not a list", "not an object"],
+)
+def test_a_reply_aula_tells_no_message_of_is_sent_and_tells_no_id(answer: Any) -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        async def answered(request: web.Request) -> web.Response:
+            return web.json_response(answer)
+
+        aula.answers["messaging.reply"] = answered
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.reply(7, "Hej")
+
+    sent, _, _ = _run(arrange, act)
+    assert sent is None
+
+
+def test_a_reply_aula_answers_with_no_json_is_sent_and_tells_no_id() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        async def answered(request: web.Request) -> web.Response:
+            return web.Response(text="")
+
+        aula.answers["messaging.reply"] = answered
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.reply(7, "Hej")
+
+    sent, _, _ = _run(arrange, act)
+    assert sent is None
+
+
 def test_a_reply_of_the_longest_length_is_sent() -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
         aula.threads = [_thread(7, [101], "2026-12-01T08:00:00+00:00")]

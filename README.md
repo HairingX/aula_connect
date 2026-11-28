@@ -112,8 +112,10 @@ not send is refused with `ValueError`, before anything is sent.
   thread's newest page of messages, each sender with their role (`employee`, `guardian` or
   `child`) - a thread marked sensitive is never read, as Aula asks for it to be read in Aula
   alone. `reply(thread_id, text)` sends plain text to everyone still in a thread, as HTML
-  paragraphs, at most 6600 characters. Neither marks a thread read: `mark_thread_read(thread)`
-  does, to its newest message, as opening it in Aula's portal does.
+  paragraphs, at most 6600 characters, and gives the id of the message sent, as Aula answers
+  with it. Neither marks a thread read: `mark_thread_read(thread)` does, to its newest message,
+  as opening it in Aula's portal does, and `mark_read_to(thread_id, message_id)` to a message
+  known already, such as the one just sent.
 - **Probing the widgets' services.** `probe_widgets(reads=())` learns, in one run, how each
   widget that logs in to a service of its own (an `sso` widget, such as IST's into Tabulex) logs
   the guardian in, and what that service loads and answers. For each, it posts the widget's form

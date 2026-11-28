@@ -720,8 +720,8 @@ class AulaProxyClient:
         if data is None: return empty
         return self._parse(what, parser, data)
 
-    async def _write(self, api_method: str, body: Dict[str, Any]) -> None:
-        """POST `body` to `api_method`, once.
+    async def _write(self, api_method: str, body: Dict[str, Any]) -> Any:
+        """POST `body` to `api_method`, once; the `data` Aula answered with, None where none.
 
         A write is never sent again after a failure of the network or of Aula's server, as Aula
         may have done it; only once more where Aula refused the access token, once it is renewed.
@@ -741,6 +741,11 @@ class AulaProxyClient:
         response = await self._retry_on_401(await send(), send)
         _LOGGER.debug("%s: HTTP %s", api_method, response.status_code)
         self._raise_error(response)
+        try:
+            answer: Any = response.json()
+        except ValueError:
+            return None
+        return cast(Dict[str, Any], answer).get("data") if isinstance(answer, dict) else None
 
     async def delete_notifications(self, notifications: Sequence[AULA_NOTIFICATION_TYPES]) -> None:
         """Tell Aula the user has seen what `notifications` are about, as Aula's portal does when
@@ -1057,8 +1062,9 @@ class AulaProxyClient:
 
         return sorted(about, key=newest, reverse=True)
 
-    async def reply(self, thread_id: int, text: str) -> None:
-        """Send `text` to everyone still in the thread `thread_id`, from the user's own inbox.
+    async def reply(self, thread_id: int, text: str) -> str | None:
+        """Send `text` to everyone still in the thread `thread_id`, from the user's own inbox; the
+        id of the message sent, None where Aula does not tell it.
 
         The text is plain: it is sent as HTML, a paragraph for each run of lines between blank
         lines. The thread is not marked read.
@@ -1072,7 +1078,16 @@ class AulaProxyClient:
             "commonInboxId": None,
             "otpInboxId": None,
         }
-        await self._write("messaging.reply", body)
+        data = await self._write("messaging.reply", body)
+        sent: Any = cast(List[Any], data)[0] if isinstance(data, list) and data else None
+        message_id: Any = cast(Dict[str, Any], sent).get("id") if isinstance(sent, dict) else None
+        return message_id if isinstance(message_id, str) and message_id else None
+
+    async def mark_read_to(self, thread_id: int, message_id: str) -> None:
+        """Tell Aula the user has read the thread `thread_id` to the message `message_id`, as
+        showing the thread in Aula's portal does."""
+        body: Dict[str, Any] = {"threadId": thread_id, "messageId": message_id, "commonInboxId": None, "otpInboxId": None}
+        await self._write("messaging.setLastReadMessage", body)
 
     async def mark_thread_read(self, thread: AulaMessageThread) -> str | None:
         """Tell Aula the user has read `thread` to its newest message, as opening it in Aula's
@@ -1085,8 +1100,7 @@ class AulaProxyClient:
         readable = {AulaMessageType.MESSAGE, AulaMessageType.MESSAGE_EDITED, AulaMessageType.MESSAGE_DELETED, AulaMessageType.AUTO_REPLY}
         newest = next((message for message in await self.get_messages(thread) if message.message_type in readable), None)
         if newest is None: return None
-        body: Dict[str, Any] = {"threadId": thread.id, "messageId": newest.id, "commonInboxId": None, "otpInboxId": None}
-        await self._write("messaging.setLastReadMessage", body)
+        await self.mark_read_to(thread.id, newest.id)
         return newest.id
 
     async def get_profile_picture(self, child: AulaChildProfile) -> AulaProfilePicture | None:
