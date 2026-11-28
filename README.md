@@ -87,7 +87,7 @@ not send is refused with `ValueError`, before anything is sent.
   the guardian and the children: each one's title, description, when and by whom it was made, and
   small pictures of it; `get_album_media(profiles, album_id, index=0, limit=60)` an album's
   pictures and videos, the newest first, each with a picture of it at two sizes, its file, the
-  children tagged in it, and who put it there, with their role. Aula's links to them expire. What is new is what Aula's notifications of
+  children tagged in it - by id, and every child tagged by name in `tagged` - and who put it there, with their role. Aula's links to them expire. What is new is what Aula's notifications of
   the area `Album` are about, each naming its `album_id` and `media_id`.
 - **Seen ("Markér som læst").** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes

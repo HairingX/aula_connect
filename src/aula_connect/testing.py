@@ -530,7 +530,12 @@ class SimulatedAulaApi:
                         "mediumThumbnailUrl": "https://media.example/801/m.jpg",
                         "largeThumbnailUrl": "https://media.example/801/l.jpg",
                         "file": {"url": "https://media.example/801.jpg", "created": "2026-11-24T09:05:00+00:00"},
-                        "tags": [{"id": 11, "name": "Child", "role": "child"}, {"id": 31, "name": "Karen Lund", "role": "employee"}],
+                        "tags": [
+                            {"id": 11, "name": "Alma Example", "role": "child"},
+                            {"id": 12, "name": "Bo Sample", "role": "child"},
+                            {"id": 31, "name": "Karen Lund", "role": "employee"},
+                            {"id": 13, "name": "", "role": "child"},
+                        ],
                         "creator": {"id": 31, "name": "Karen Lund", "role": "employee"},
                     }
                 ],

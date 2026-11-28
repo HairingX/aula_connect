@@ -1,6 +1,6 @@
 """Aula's gallery: the albums shared with the family, and their pictures and videos."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import List
 
@@ -39,6 +39,8 @@ class AulaMedia:
     """Who put it in the album, by name."""
     creator_role: str = ""
     """Their role in Aula: "employee", "guardian" or "child"; empty where Aula does not say."""
+    tagged: List[str] = field(default_factory=lambda: list[str]())
+    """The names of every child tagged in it, in Aula's order."""
 
 
 @dataclass

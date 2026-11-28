@@ -55,9 +55,10 @@ def test_an_album_s_pictures_are_read_with_the_children_tagged_in_them() -> None
             "https://media.example/801/m.jpg",
             "https://media.example/801/l.jpg",
             "https://media.example/801.jpg",
-            [11],
+            [11, 12, 13],
             "Karen Lund",
             "employee",
+            ["Alma Example", "Bo Sample"],
         )
     ]
 

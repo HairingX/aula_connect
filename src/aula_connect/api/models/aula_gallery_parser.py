@@ -62,4 +62,8 @@ class AulaGalleryParser(AulaParser):
             ],
             creator=(media.get("creator") or {}).get("name") or None,
             creator_role=(media.get("creator") or {}).get("role") or "",
+            tagged=[
+                name for tag in media.get("tags") or []
+                if tag.get("role") == "child" and (name := tag.get("name"))
+            ],
         )
