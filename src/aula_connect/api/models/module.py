@@ -10,6 +10,7 @@ from .aula_notification_parser import AulaNotificationParser
 from .aula_presence_parser import AulaPresenceParser
 from .aula_profile_parser import AulaProfileParser
 from .aula_post_parser import AulaPostParser
+from .aula_gallery_parser import AulaGalleryParser
 from .aula_vacation_parser import AulaVacationParser
 from .aula_weekly_plan_parser import AulaWeeklyPlanParser
 from .aula_easyiq_weekplan_parser import AulaEasyiqWeekplanParser
@@ -60,6 +61,11 @@ from .aula_presence_models import (
     AulaPresenceStatus,
     AulaSickReportCheck,
     AulaSickReportRoute,
+)
+from .aula_gallery_models import (
+    AulaAlbum,
+    AulaAlbumMedia,
+    AulaMedia,
 )
 from .aula_post_models import (
     AulaClosedDay,
@@ -117,6 +123,7 @@ __all__ = [
     'AulaPresenceParser',
     'AulaProfileParser',
     'AulaPostParser',
+    'AulaGalleryParser',
     'AulaVacationParser',
     'AulaWeeklyPlanParser',
     'AulaEasyiqWeekplanParser',
@@ -165,6 +172,9 @@ __all__ = [
     #posts
     'AulaClosedDay',
     'AulaOpeningDay',
+    'AulaAlbum',
+    'AulaAlbumMedia',
+    'AulaMedia',
     'AulaPost',
     'AulaPostAttachment',
     'AulaPosts',

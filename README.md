@@ -3,8 +3,8 @@
 A Python client for [Aula](https://www.aula.dk), the Danish school and institution platform. It
 logs in through MitID - with the MitID app's QR code or code - and reads the children's
 profiles, daily overviews (presence), calendars, birthdays, messages, notifications, weekly
-plans (Meebook, EasyIQ, MinUddannelse), newsletters, the news feed's posts, and the days and
-hours the institutions are open into typed models.
+plans (Meebook, EasyIQ, MinUddannelse), newsletters, the news feed's posts, the gallery's albums
+and pictures, and the days and hours the institutions are open into typed models.
 
 It is the library the Home Assistant integration
 [ha_aula_connect](https://github.com/HairingX/ha_aula_connect) is built on.
@@ -83,6 +83,12 @@ not send is refused with `ValueError`, before anything is sent.
   its author, the groups it is shared with, the children Aula relates it to, and what is attached;
   and `last_seen`, which Aula moves to the moment of every read, so it tells nothing new. What is
   new to the guardian is what Aula's notifications are about, a post's naming its `post_id`.
+- **Gallery ("Galleri").** `get_albums(profiles, limit=20)` reads the newest albums shared with
+  the guardian and the children: each one's title, description, when and by whom it was made, and
+  small pictures of it; `get_album_media(profiles, album_id, index=0, limit=60)` an album's
+  pictures and videos, the newest first, each with a picture of it at two sizes, its file, and the
+  children tagged in it. Aula's links to them expire. What is new is what Aula's notifications of
+  the area `Album` are about, each naming its `album_id` and `media_id`.
 - **Seen ("Markér som læst").** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes
   them, and the post or picture is new no more.

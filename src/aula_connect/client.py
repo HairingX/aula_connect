@@ -25,6 +25,8 @@ from .api.module import (
     AulaSickReportRoute,
     AulaClosedDay,
     AulaOpeningDay,
+    AulaAlbum,
+    AulaAlbumMedia,
     AulaPosts,
     AulaVacation,
     AulaVacationDay,
@@ -612,6 +614,18 @@ class AulaClient:
         """The newest posts of the news feed, `limit` of them, and when the guardian last saw them."""
         await self._ensure_valid_token()
         return await self._proxy.get_posts(profiles, limit)
+
+    async def get_albums(self, profiles: List[AulaProfile], limit: int = 20) -> List[AulaAlbum]:
+        """The newest albums of the gallery shared with the guardian and the children, `limit` of them."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_albums(profiles, limit)
+
+    async def get_album_media(
+        self, profiles: List[AulaProfile], album_id: int, index: int = 0, limit: int = 60
+    ) -> AulaAlbumMedia:
+        """An album's pictures and videos, the newest first, `limit` of them from the `index`th."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_album_media(profiles, album_id, index, limit)
 
     async def get_closed_days(self, children: List[AulaChildProfile]) -> List[AulaClosedDay]:
         """The days the children's institutions are closed, such as holidays."""

@@ -479,8 +479,34 @@ class SimulatedAulaApi:
         ]
         """The child's institution's hours, day by day, in Aula's fields."""
         self.catalog: dict[str, object] = {
-            "gallery.getAlbums": [{"id": 701, "title": "Udflugt"}],
-            "gallery.getMedia": {"results": [{"id": 801}]},
+            "gallery.getAlbums": [
+                {
+                    "id": 701,
+                    "title": "Udflugt",
+                    "description": "Turen til skoven",
+                    "creationDate": "2026-11-24T09:00:00+00:00",
+                    "creator": {"id": 31, "name": "Karen Lund", "role": "employee"},
+                    "thumbnailsUrls": ["https://media.example/701/1.jpg"],
+                }
+            ],
+            "gallery.getMedia": {
+                "album": {"id": 701, "title": "Udflugt", "description": "Turen til skoven", "thumbnailsUrls": []},
+                "results": [
+                    {
+                        "id": 801,
+                        "mediaType": "image",
+                        "title": None,
+                        "description": None,
+                        "isDeleted": False,
+                        "thumbnailUrl": "https://media.example/801/s.jpg",
+                        "mediumThumbnailUrl": "https://media.example/801/m.jpg",
+                        "largeThumbnailUrl": "https://media.example/801/l.jpg",
+                        "file": {"url": "https://media.example/801.jpg", "created": "2026-11-24T09:05:00+00:00"},
+                        "tags": [{"id": 11, "name": "Child", "role": "child"}, {"id": 31, "name": "Karen Lund", "role": "employee"}],
+                    }
+                ],
+                "totalSize": 1,
+            },
             "gallery.getMediaById": {"id": 801},
             "groups.getGroupById": {},
             "presence.getPresenceTemplates": {},

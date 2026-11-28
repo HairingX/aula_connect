@@ -53,6 +53,9 @@ from .models.module import (
     AulaToken,
     AulaClosedDay,
     AulaOpeningDay,
+    AulaAlbum,
+    AulaAlbumMedia,
+    AulaGalleryParser,
     AulaPostParser,
     AulaPosts,
     AulaVacation,
@@ -861,6 +864,32 @@ class AulaProxyClient:
         )
         query = f"&parent=profile&index=0&limit={limit}" + "".join(f"&institutionProfileIds[]={i}" for i in ids)
         return await self._get("posts.getAllPosts", "posts", query, AulaPostParser.parse_posts_response, AulaPosts([], None, False))
+
+    @staticmethod
+    def _gallery_profiles(profiles: List[AulaProfile]) -> str:
+        """The guardian's and the children's institution profile ids, as the gallery's filter."""
+        ids = dict.fromkeys(
+            [own.id for profile in profiles for own in profile.institution_profiles]
+            + [child.id for profile in profiles for child in profile.children]
+        )
+        return "".join(f"&filterInstProfileIds[]={i}" for i in ids)
+
+    async def get_albums(self, profiles: List[AulaProfile], limit: int = 20) -> List[AulaAlbum]:
+        """The newest albums of the gallery shared with the guardian and the children, `limit` of them."""
+        query = f"&index=0&limit={limit}&sortOn=createdAt&orderDirection=desc&filterBy=all" + self._gallery_profiles(profiles)
+        return await self._get("gallery.getAlbums", "albums", query, AulaGalleryParser.parse_albums_response, [])
+
+    async def get_album_media(
+        self, profiles: List[AulaProfile], album_id: int, index: int = 0, limit: int = 60
+    ) -> AulaAlbumMedia:
+        """An album's pictures and videos, the newest first, `limit` of them from the `index`th."""
+        query = (
+            f"&albumId={album_id}&index={index}&limit={limit}&sortOn=uploadedAt&orderDirection=desc&filterBy=all"
+            + self._gallery_profiles(profiles)
+        )
+        return await self._get(
+            "gallery.getMedia", "album", query, AulaGalleryParser.parse_media_response, AulaAlbumMedia(None, [], 0)
+        )
 
     @staticmethod
     def _institution_codes(children: Iterable[AulaChildProfile]) -> str:
