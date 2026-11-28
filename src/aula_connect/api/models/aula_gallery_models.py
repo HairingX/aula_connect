@@ -35,6 +35,10 @@ class AulaMedia:
     """Its file: the picture in full, or the video."""
     children: List[int]
     """The institution profile ids of the children tagged in it."""
+    creator: str | None = None
+    """Who put it in the album, by name."""
+    creator_role: str = ""
+    """Their role in Aula: "employee", "guardian" or "child"; empty where Aula does not say."""
 
 
 @dataclass

@@ -60,4 +60,6 @@ class AulaGalleryParser(AulaParser):
                 tag_id for tag in media.get("tags") or []
                 if tag.get("role") == "child" and isinstance(tag_id := tag.get("id"), int)
             ],
+            creator=(media.get("creator") or {}).get("name") or None,
+            creator_role=(media.get("creator") or {}).get("role") or "",
         )
