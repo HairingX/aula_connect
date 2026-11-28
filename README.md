@@ -107,7 +107,8 @@ not send is refused with `ValueError`, before anything is sent.
   period from today whether the child comes, with entry and exit times where the request asks
   for them, while its deadline has not passed.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
-  `threads_about(child)` those about the child, the newest first; `get_messages(thread)` a
+  `threads_about(child)` those about the child, the newest first; `find_thread(thread_id)` a
+  thread by its id from further back too, the list read a page at a time as Aula's portal does; `get_messages(thread)` a
   thread's newest page of messages, each sender with their role (`employee`, `guardian` or
   `child`) - a thread marked sensitive is never read, as Aula asks for it to be read in Aula
   alone. `reply(thread_id, text)` sends plain text to everyone still in a thread, as HTML

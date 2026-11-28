@@ -421,6 +421,8 @@ class SimulatedAulaApi:
         self.daily_overviews: list[dict[str, object]] = []
         self.threads: list[dict[str, object]] = []
         self.messages: dict[int, list[dict[str, object]]] = {}
+        self.threads_per_page = 20
+        """How many threads a page of the list holds, as Aula's 20."""
         self.notifications: list[dict[str, object]] = []
         self.events: list[dict[str, object]] = []
         self.event_details: dict[int, dict[str, object]] = {}
@@ -626,8 +628,11 @@ class SimulatedAulaApi:
             case "presence.getDailyOverview":
                 return self._ok([self._with_status(overview) for overview in self.daily_overviews])
             case "messaging.getThreads":
-                threads = [{**self._THREAD, "institutionCode": self.child["institutionCode"], **thread} for thread in self.threads]
-                return self._ok({"moreMessagesExist": False, "page": 0, "threads": threads})
+                page = int(request.query.get("page", "0"))
+                listed = self.threads[page * self.threads_per_page : (page + 1) * self.threads_per_page]
+                threads = [{**self._THREAD, "institutionCode": self.child["institutionCode"], **thread} for thread in listed]
+                more = (page + 1) * self.threads_per_page < len(self.threads)
+                return self._ok({"moreMessagesExist": more, "page": page, "threads": threads})
             case "messaging.getMessagesForThread":
                 thread_id = int(request.query["threadId"])
                 messages = [{**self._MESSAGE, **message} for message in self.messages.get(thread_id, [])]

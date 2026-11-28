@@ -464,6 +464,12 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.get_message_threads()
 
+    async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
+        """A thread of the user's by its id, from beyond the newest page too; see
+        `AulaProxyClient.find_thread`."""
+        await self._ensure_valid_token()
+        return await self._proxy.find_thread(thread_id, pages)
+
     async def get_notifications(
         self, profiles: List[AulaChildProfile]
     ) -> List[AULA_NOTIFICATION_TYPES]:

@@ -438,6 +438,25 @@ def test_a_reply_the_portal_would_not_send_is_refused_and_nothing_sent(text: str
     assert _written(aula) == []
 
 
+def test_a_thread_is_found_by_its_id_a_page_at_a_time_as_far_as_asked() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads_per_page = 2
+        aula.threads = [_thread(n, [101], "2026-12-01T08:00:00+00:00") for n in range(1, 6)]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        third_page = await client.find_thread(5)
+        too_far = await client.find_thread(5, pages=2)
+        missing = await client.find_thread(9)
+        return third_page, too_far, missing
+
+    (third_page, too_far, missing), aula, _ = _run(arrange, act)
+    assert third_page is not None and third_page.id == 5
+    assert [child.profile_id for child in third_page.regarding_children] == [101]
+    assert too_far is None and missing is None
+    assert aula.requests.count("messaging.getThreads") == 3 + 2 + 3
+    assert "messaging.getMessagesForThread" not in aula.requests
+
+
 def _sender(name: str, role: str, profile: int) -> dict[str, object]:
     return {"answerDirectlyName": name, "fullName": name, "metadata": "", "mailBoxOwner": {"id": profile, "portalRole": role}}
 

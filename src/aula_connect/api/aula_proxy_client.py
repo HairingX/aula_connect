@@ -639,15 +639,31 @@ class AulaProxyClient:
         _LOGGER.debug("Fetched daily overviews: %s", len(daily_overviews))
         return daily_overviews
 
-    async def get_message_threads(self) -> List[AulaMessageThread]:
-        """The newest page of the user's message threads."""
+    async def _thread_page(self, page: int) -> tuple[List[AulaMessageThread], bool]:
+        """The `page`th page of the user's message threads, the newest first, and whether more follow."""
         api_method = "messaging.getThreads"
-        requesturl = f"{self._apiurl}?method={api_method}&sortOn=date&orderDirection=desc&page=0"
+        requesturl = f"{self._apiurl}?method={api_method}&sortOn=date&orderDirection=desc&page={page}"
         data = await self._read(api_method, "message threads", lambda: self._session.get(requesturl))
-        if data is None: return []
+        if data is None: return [], False
         threads = self._parse("message threads", AulaMessageThreadParser.parse_message_threads_response, data)
         _LOGGER.debug("Fetched message threads: %s", len(threads))
+        page_data = cast(dict[str, Any], data).get("data")
+        return threads, isinstance(page_data, dict) and cast(dict[str, Any], page_data).get("moreMessagesExist") is True
+
+    async def get_message_threads(self) -> List[AulaMessageThread]:
+        """The newest page of the user's message threads."""
+        threads, _ = await self._thread_page(0)
         return threads
+
+    async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
+        """The thread `thread_id` from the list of the user's threads, read a page at a time as
+        Aula's portal does when the list is scrolled, at most `pages` of them; None where it is
+        not among them. Nothing of a thread's messages is read but the newest, as the list has it."""
+        for page in range(pages):
+            threads, more = await self._thread_page(page)
+            found = next((thread for thread in threads if thread.id == thread_id), None)
+            if found is not None or not more: return found
+        return None
 
     async def get_messages(self, thread: AulaMessageThread) -> List[AulaMessage]:
         """The newest page of the messages of `thread`.
