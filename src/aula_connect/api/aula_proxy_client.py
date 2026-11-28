@@ -26,11 +26,14 @@ from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedErro
 from .models.aula_parser import now
 from .models.module import (
     AULA_NOTIFICATION_TYPES,
+    AulaGroup,
     AulaBirthdayEvent,
     AulaBirthdayParser,
     AulaCalendarEvent,
     AulaCalendarParser,
     AulaChildProfile,
+    AulaContact,
+    AulaContactParser,
     AulaDailyOverview,
     AulaEasyiqWeeklyPlan,
     AulaEasyiqWeekplanParser,
@@ -101,6 +104,10 @@ MESSAGE_MAX_LENGTH = 6600
 """The longest message Aula's portal lets a user send, in characters without its HTML's tags."""
 MESSAGE_HTML_MAX_LENGTH = 10000
 """The longest message Aula's portal lets a user send, in characters of its HTML."""
+CONTACT_PAGE = 20
+"""How many people a page of a contact list holds, as Aula's portal reads it."""
+CONTACT_PAGES = 10
+"""How many pages of a contact list are read at most."""
 
 
 def _message_html(text: str) -> str:
@@ -912,6 +919,31 @@ class AulaProxyClient:
         return await self._get(
             "gallery.getMedia", "album", query, AulaGalleryParser.parse_media_response, AulaAlbumMedia(None, [], 0)
         )
+
+    async def get_groups(self, children: List[AulaChildProfile]) -> Dict[int, List[AulaGroup]]:
+        """The groups each child is in, such as its class, by the child's id, as Aula's portal
+        lists them for its contact lists."""
+        if not children: return {}
+        query = self._institution_codes(children) + "".join(f"&childInstitutionProfileIds[]={child.id}" for child in children)
+        found = await self._get("groups.getGroupsByContext", "groups", query, AulaContactParser.parse_groups_response, {})
+        return {child.id: found.get(child.profile_id, found.get(child.id, [])) for child in children}
+
+    async def get_contacts(self, group_id: int, role: str = "guardian", pages: int = CONTACT_PAGES) -> List[AulaContact]:
+        """The people with `role` of a group's contact list, by name, read a page of
+        CONTACT_PAGE at a time as Aula's portal does, at most `pages` pages.
+
+        Raises:
+            ValueError: `role` is none of "guardian", "child" and "employee".
+        """
+        if role not in ("guardian", "child", "employee"):
+            raise ValueError(f"No contact list of {role!r}")
+        found: List[AulaContact] = []
+        for page in range(1, pages + 1):
+            query = f"&groupId={group_id}&filter={role}&field=name&page={page}&order=asc"
+            batch = await self._get("profiles.getContactlist", "contacts", query, AulaContactParser.parse_contacts_response, [])
+            found += batch
+            if len(batch) < CONTACT_PAGE: break
+        return found
 
     @staticmethod
     def _institution_codes(children: Iterable[AulaChildProfile]) -> str:

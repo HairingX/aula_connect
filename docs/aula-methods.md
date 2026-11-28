@@ -211,7 +211,7 @@ the web app does not ask may still be the mobile app's.
 | `groups.deleteGroupMemberships` | POST | write | web | - | - |
 | `groups.getDirectMemberships` | GET | staff | web | - | - |
 | `groups.getGroupById` | GET | read | seen | `groupId` | - |
-| `groups.getGroupsByContext` | GET | read | seen | `childInstitutionProfileIds[]` (optional), `institutionCodes[]` (optional) | - |
+| `groups.getGroupsByContext` | GET | read | used | `childInstitutionProfileIds[]` (optional), `institutionCodes[]` (optional) | - |
 | `groups.getMemberships` | GET | read | web | `groupId`, `portalRoles[]` (optional) | - |
 | `groups.getMembershipsLight` | GET | read | seen | `groupId`, `portalRoles[]` (optional) | - |
 | `groups.joinOrLeaveGroup` | POST | write | web | - | - |
@@ -338,7 +338,7 @@ the web app does not ask may still be the mobile app's.
 | `profiles.getAdditionalDataResponsesByInstitutionProfileIds` | GET | personal | web | - | - |
 | `profiles.getAdditionalDataResponsesForOwner` | GET | personal | web | - | - |
 | `profiles.getAnyUnansweredAdditionalDataResponsesForOwner` | GET | personal | web | - | - |
-| `profiles.getContactlist` | GET | read | seen | `groupId`, `filter`, `field`, `page`, `order` | - |
+| `profiles.getContactlist` | GET | read | used | `groupId`, `filter`, `field`, `page`, `order` | - |
 | `profiles.getContactParents` | GET | staff | used | `page`, `order` | - |
 | `profiles.getProfileByProfileCtx` | GET | read | web | - | - |
 | `profiles.getProfileContext` | GET | read | seen | `portalrole` | - |

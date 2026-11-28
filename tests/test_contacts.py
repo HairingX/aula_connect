@@ -1,0 +1,149 @@
+"""The children's groups, and the guardians of a group's contact list."""
+
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from aula_connect import AulaClient
+from aula_connect.api.aula_errors import AulaApiError
+from aula_connect.api.aula_proxy_client import AulaProxyClient, CONTACT_PAGE
+from aula_connect.api.models.aula_contact_parser import AulaContactParser
+from aula_connect.api.module import AulaContact, AulaContactChild, AulaGroup
+from aula_connect.api.responses.common_data import AulaStatusData
+from aula_connect.testing import SimulatedAulaApi
+
+from test_capture import _client_run
+
+STATUS: AulaStatusData = {"code": 0, "message": "OK"}
+
+
+def _guardian(n: int) -> dict[str, object]:
+    return {"id": 1000 + n, "fullName": f"Parent {n:02}", "firstName": f"Parent{n}", "role": "guardian", "relations": []}
+
+
+def test_a_child_s_groups_are_read_by_the_child_s_institution_and_id() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[dict[int, list[AulaGroup]], str]:
+        login = await client.login()
+        children = AulaProxyClient.flatten_children(login.profiles)
+        return await client.get_groups(children), client.api.recorder.exchanges()[-1].url
+
+    groups, url = _client_run(act)
+    assert "childInstitutionProfileIds" in url and "institutionCodes" in url
+    assert groups == {11: [AulaGroup(61, "3.B", "S1", True), AulaGroup(62, "SFO Myretuen", "S1", False)]}
+
+
+def test_no_groups_are_asked_for_without_children() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> dict[int, list[AulaGroup]]:
+        found = await client.get_groups([])
+        assert "groups.getGroupsByContext" not in aula.requests
+        return found
+
+    assert _client_run(act) == {}
+
+
+def test_a_group_s_guardians_are_read_with_how_to_reach_them_and_their_children() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], str]:
+        await client.login()
+        return await client.get_contacts(61), client.api.recorder.exchanges()[-1].url
+
+    contacts, url = _client_run(act)
+    for part in ("groupId=61", "filter=guardian", "field=name", "page=1", "order=asc"):
+        assert part in url
+    assert contacts == [
+        AulaContact(
+            41,
+            "Sam Sample",
+            "Sam",
+            "guardian",
+            "Skolevej 1, 1234 Byen",
+            None,
+            "12 34 56 78",
+            None,
+            None,
+            [AulaContactChild(51, "Bo Sample", "Bo", "Far")],
+        )
+    ]
+
+
+def test_a_long_contact_list_is_read_a_page_at_a_time_and_no_further_than_asked() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], list[AulaContact], int]:
+        await client.login()
+        aula.contacts = {61: [_guardian(n) for n in range(CONTACT_PAGE * 2 + 3)]}
+        everyone = await client.get_contacts(61)
+        asked = aula.requests.count("profiles.getContactlist")
+        aula.contacts = {61: [_guardian(n) for n in range(CONTACT_PAGE * 2)]}
+        aula.requests.clear()
+        even = await client.get_contacts(61)
+        assert aula.requests.count("profiles.getContactlist") == 3
+        return everyone, even, asked
+
+    everyone, even, asked = _client_run(act)
+    assert (len(everyone), asked) == (CONTACT_PAGE * 2 + 3, 3)
+    assert len(even) == CONTACT_PAGE * 2
+
+
+def test_a_contact_list_stops_at_the_pages_asked_for() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> list[AulaContact]:
+        await client.login()
+        aula.contacts = {61: [_guardian(n) for n in range(CONTACT_PAGE * 3)]}
+        return await client.api.get_contacts(61, "guardian", pages=2)
+
+    assert len(_client_run(act)) == CONTACT_PAGE * 2
+
+
+def test_no_contact_list_but_of_guardians_children_and_employees_is_asked_for() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> None:
+        with pytest.raises(ValueError, match="teachers"):
+            await client.get_contacts(61, "teachers")
+        assert "profiles.getContactlist" not in aula.requests
+
+    _client_run(act)
+
+
+def test_how_to_reach_someone_is_left_out_where_aula_says_it_may_not_be_seen() -> None:
+    hidden: Any = {
+        "id": 7,
+        "fullName": "Kim Hidden",
+        "firstName": "Kim",
+        "role": "guardian",
+        "address": {"street": "Gade 2", "postalCode": None, "postalDistrict": "By"},
+        "mobilePhoneNumber": "99 99 99 99",
+        "email": "kim@example.org",
+        "currentUserCanViewContactInformation": False,
+        "relations": [{"id": 8, "fullName": "Mo", "firstName": "Mo", "role": "guardian"}, {"fullName": "No id", "role": "child"}],
+    }
+    assert AulaContactParser.parse_contacts_response({"status": STATUS, "data": [hidden, {"fullName": "No id"}]}) == [
+        AulaContact(7, "Kim Hidden", "Kim", "guardian", None, None, None, None, None, [])
+    ]
+    shown: Any = {**hidden, "currentUserCanViewContactInformation": True}
+    [contact] = AulaContactParser.parse_contacts_response({"status": STATUS, "data": [shown]})
+    assert (contact.address, contact.mobile_phone, contact.email) == ("Gade 2, By", "99 99 99 99", "kim@example.org")
+    assert AulaContactParser.parse_contacts_response({"status": STATUS}) == []
+    [bare] = AulaContactParser.parse_contacts_response({"status": STATUS, "data": [{"id": 9, "address": {"street": ""}}]})
+    assert (bare.name, bare.address, bare.children) == ("", None, [])
+
+
+def test_groups_are_read_by_the_child_s_profile_and_those_without_an_id_left_out() -> None:
+    data: Any = [
+        {"profileId": 101, "groups": [{"id": 61, "name": "3.B", "institutionCode": "S1", "showAsDefault": True}, {"name": "No id"}]},
+        {"displayName": "No profile", "groups": []},
+        {"profileId": 102},
+    ]
+    assert AulaContactParser.parse_groups_response({"status": STATUS, "data": data}) == {
+        101: [AulaGroup(61, "3.B", "S1", True)],
+        102: [],
+    }
+    assert AulaContactParser.parse_groups_response({"status": STATUS}) == {}
+
+
+def test_the_simulated_aula_refuses_groups_of_another_child_and_a_contact_list_it_does_not_hold() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> None:
+        login = await client.login()
+        [child] = AulaProxyClient.flatten_children(login.profiles)
+        with pytest.raises(AulaApiError):
+            await client.get_groups([replace(child, id=99)])
+        with pytest.raises(AulaApiError):
+            await client.get_contacts(61, "child")
+
+    _client_run(act)

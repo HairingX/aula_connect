@@ -480,6 +480,32 @@ class SimulatedAulaApi:
             {"date": "2026-12-21", "type": "closed_day", "openTime": None, "closeTime": None},
         ]
         """The child's institution's hours, day by day, in Aula's fields."""
+        self.groups: list[dict[str, object]] = [
+            {"id": 61, "name": "3.B", "institutionCode": "S1", "showAsDefault": True},
+            {"id": 62, "name": "SFO Myretuen", "institutionCode": "S1", "showAsDefault": False},
+        ]
+        """The child's groups, in Aula's fields."""
+        self.contacts: dict[int, list[dict[str, object]]] = {
+            61: [
+                {
+                    "id": 41,
+                    "profileId": 401,
+                    "fullName": "Sam Sample",
+                    "firstName": "Sam",
+                    "role": "guardian",
+                    "address": {"id": 1, "street": "Skolevej 1", "postalCode": 1234, "postalDistrict": "Byen"},
+                    "homePhoneNumber": None,
+                    "mobilePhoneNumber": "12 34 56 78",
+                    "workPhoneNumber": None,
+                    "email": None,
+                    "currentUserCanViewContactInformation": True,
+                    "relations": [
+                        {"id": 51, "fullName": "Bo Sample", "firstName": "Bo", "role": "child", "relation": "Far"},
+                    ],
+                }
+            ]
+        }
+        """The guardians of each group's contact list, by the group's id, in Aula's fields."""
         self.catalog: dict[str, object] = {
             "gallery.getAlbums": [
                 {
@@ -696,6 +722,19 @@ class SimulatedAulaApi:
                 post_id = request.query.get("id", "")
                 post = next((post for post in self.posts if str(post.get("id")) == post_id), None)
                 return self._ok(post) if post is not None else self._refused()
+            case "groups.getGroupsByContext":
+                children = request.query.getall("childInstitutionProfileIds[]", [])
+                codes = request.query.getall("institutionCodes[]", [])
+                if children != [str(self.child["id"])] or codes not in ([], [self.child["institutionCode"]]):
+                    return self._refused()
+                return self._ok([{"profileId": self.child["profileId"], "displayName": self.child["name"], "groups": self.groups}])
+            case "profiles.getContactlist":
+                query = request.query
+                if set(query) - {"method", "access_token"} != {"groupId", "filter", "field", "page", "order"} or query["filter"] != "guardian":
+                    return self._refused()
+                page = int(query["page"])
+                listed = self.contacts.get(int(query["groupId"]), [])
+                return self._ok(listed[(page - 1) * 20 : page * 20])
             case "presence.getClosedDays":
                 overview = {"closedDays": self.closed_days}
                 return self._ok({"institutionClosedDays": [{"institutionCode": self.child["institutionCode"], "closedDaysOverview": overview}]})

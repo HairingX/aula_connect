@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator, Awaitable, Collection, Sequence
 from contextlib import asynccontextmanager
 from functools import partial
-from typing import Any, Callable, List, cast
+from typing import Any, Callable, Dict, List, cast
 import asyncio
 import datetime
 import json
@@ -27,6 +27,8 @@ from .api.module import (
     AulaOpeningDay,
     AulaAlbum,
     AulaAlbumMedia,
+    AulaContact,
+    AulaGroup,
     AulaPosts,
     AulaVacation,
     AulaVacationDay,
@@ -684,6 +686,16 @@ class AulaClient:
         """The threads of the newest page that are about the child, the one with the newest message first."""
         await self._ensure_valid_token()
         return await self._proxy.threads_about(child)
+
+    async def get_groups(self, children: List[AulaChildProfile]) -> Dict[int, List[AulaGroup]]:
+        """The groups each child is in, by the child's id; see `AulaProxyClient.get_groups`."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_groups(children)
+
+    async def get_contacts(self, group_id: int, role: str = "guardian") -> List[AulaContact]:
+        """The people with `role` of a group's contact list, by name; see `AulaProxyClient.get_contacts`."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_contacts(group_id, role)
 
     async def mark_thread_read(self, thread: AulaMessageThread) -> str | None:
         """Tell Aula the user has read a thread not marked sensitive to its newest message; see

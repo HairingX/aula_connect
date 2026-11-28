@@ -106,6 +106,13 @@ not send is refused with `ValueError`, before anything is sent.
   `answer_vacation_request(response_id, days, comment="")` answers it, for each weekday of its
   period from today whether the child comes, with entry and exit times where the request asks
   for them, while its deadline has not passed.
+- **Contact lists ("Kontakter").** `get_groups(children)` gives the groups each child is in,
+  such as its class and its after-school club, by the child's id, the one Aula's portal shows
+  first marked `default`; `get_contacts(group_id)` the guardians of a group's contact list by
+  name, each with the children they are a guardian of and what they let Aula show of how to reach
+  them - address, phone numbers and email, left out where Aula says the user may not see them -
+  read 20 at a time as Aula's portal does. They hold other families' personal data: what reads
+  them keeps them no longer than it shows them.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
   `threads_about(child)` those about the child, the newest first; `find_thread(thread_id)` a
   thread by its id from further back too, the list read a page at a time as Aula's portal does; `get_messages(thread)` a
