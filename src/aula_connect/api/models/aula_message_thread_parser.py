@@ -16,10 +16,13 @@ class AulaMessageThreadParser(AulaParser):
     def parse_message_contact(data: AulaThreadRecipientData | None) -> AulaThreadRecipient :
         """A sender or recipient; raises ValueError for no data."""
         if not data: raise ValueError()
+        owner = data.get("mailBoxOwner") or {}
         result = AulaThreadRecipient(
             answer_directly_name = AulaMessageThreadParser._parse_str(data.get("answerDirectlyName")),
             full_name = AulaMessageThreadParser._parse_str(data.get("fullName")),
             metadata = AulaMessageThreadParser._parse_str(data.get("metadata")),
+            role = AulaMessageThreadParser._parse_str(owner.get("portalRole") or ""),
+            institution_profile_id = AulaMessageThreadParser._parse_nullable_int(owner.get("id")),
         )
         return result
 

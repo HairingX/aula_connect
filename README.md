@@ -106,9 +106,13 @@ not send is refused with `ValueError`, before anything is sent.
   `answer_vacation_request(response_id, days, comment="")` answers it, for each weekday of its
   period from today whether the child comes, with entry and exit times where the request asks
   for them, while its deadline has not passed.
-- **Messages.** `threads_about(child)` gives the threads of the newest page that are about the
-  child, the newest first; `reply(thread_id, text)` sends plain text to everyone still in a
-  thread, as HTML paragraphs, at most 6600 characters. It never marks a thread read.
+- **Messages.** `get_message_threads()` gives the newest page of threads, and
+  `threads_about(child)` those about the child, the newest first; `get_messages(thread)` a
+  thread's newest page of messages, each sender with their role (`employee`, `guardian` or
+  `child`) - a thread marked sensitive is never read, as Aula asks for it to be read in Aula
+  alone. `reply(thread_id, text)` sends plain text to everyone still in a thread, as HTML
+  paragraphs, at most 6600 characters. Neither marks a thread read: `mark_thread_read(thread)`
+  does, to its newest message, as opening it in Aula's portal does.
 - **Probing the widgets' services.** `probe_widgets(reads=())` learns, in one run, how each
   widget that logs in to a service of its own (an `sso` widget, such as IST's into Tabulex) logs
   the guardian in, and what that service loads and answers. For each, it posts the widget's form

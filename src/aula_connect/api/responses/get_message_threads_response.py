@@ -1,6 +1,6 @@
 """Aula's answer to messaging.getThreads."""
 
-from typing import TypedDict, List
+from typing import List, NotRequired, TypedDict
 
 from .common_data import AulaStatusData
 
@@ -8,11 +8,17 @@ class AulaMessageTextData(TypedDict):
     """The text of a message."""
     html: str
 
+class AulaMailBoxOwnerData(TypedDict):
+    """Whose mailbox a sender or recipient is: their institution profile and role."""
+    id: NotRequired[int|None]
+    portalRole: NotRequired[str|None]
+
 class AulaThreadRecipientData(TypedDict):
     """A sender or recipient."""
     answerDirectlyName: str
     fullName: str
     metadata: str
+    mailBoxOwner: NotRequired[AulaMailBoxOwnerData|None]
 
 class AulaThreadChildData(TypedDict):
     """A child a thread is about."""

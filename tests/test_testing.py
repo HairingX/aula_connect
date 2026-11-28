@@ -84,6 +84,8 @@ VACATION: dict[str, object] = {"childIds": [11], "intervals": [{"startDate": MON
 REPLY: dict[str, object] = {"threadId": 7, "message": {"text": "<p>Hej</p>", "attachmentIds": []}, "commonInboxId": None, "otpInboxId": None}
 
 WRITE_REFUSALS: list[tuple[str, object]] = [
+    ("messaging.setLastReadMessage", {"threadId": 7, "messageId": "m1"}),
+    ("messaging.setLastReadMessage", {"threadId": 7, "messageId": "m1", "commonInboxId": None, "otpInboxId": None}),
     ("Notifications.deleteNotifications", {"notifications": []}),
     ("Notifications.deleteNotifications", {"notifications": [{"notificationId": "a"}]}),
     ("Notifications.deleteNotifications", {"notifications": ["a"]}),

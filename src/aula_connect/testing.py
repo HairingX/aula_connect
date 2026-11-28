@@ -673,6 +673,7 @@ class SimulatedAulaApi:
                 | "calendar.deleteEvent"
                 | "calendar.respondToVacationRegistrationRequest"
                 | "messaging.reply"
+                | "messaging.setLastReadMessage"
                 | "Notifications.deleteNotifications"
             ):
                 try:
@@ -842,6 +843,8 @@ class SimulatedAulaApi:
                     return self._refused()
                 self.vacation_answers[cast(int, found["responseId"])] = {"comment": body["comment"], "days": body["days"]}
                 return self._ok(None)
+            case "messaging.setLastReadMessage":
+                return self._read_to(body)
             case _:
                 return self._reply(body)
 
@@ -869,6 +872,21 @@ class SimulatedAulaApi:
             clock = re.compile(r"[0-2][0-9]:[0-5][0-9]")
             return all(isinstance(at, str) and clock.fullmatch(at) for at in times) and str(times[0]) < str(times[1])
         return times == ("", "")
+
+    def _read_to(self, body: dict[str, Any]) -> web.Response:
+        thread = next((found for found in self.threads if found.get("id") == body.get("threadId")), None)
+        known = [str(message.get("id")) for message in self.messages.get(cast(int, body.get("threadId")), [])]
+        if (
+            thread is None
+            or set(body) != {"threadId", "messageId", "commonInboxId", "otpInboxId"}
+            or body["commonInboxId"] is not None
+            or body["otpInboxId"] is not None
+            or str(body["messageId"]) not in known
+        ):
+            return self._refused()
+        thread["read"] = True
+        thread["lastReadMessageId"] = str(body["messageId"])
+        return self._ok(None)
 
     def _reply(self, body: dict[str, Any]) -> web.Response:
         message = body.get("message")

@@ -20,6 +20,7 @@ from ..http import HttpResponse, HttpSession
 from ..redact import redact
 from .aula_errors import AulaCredentialError, AulaApiError, ParseError
 from .models.constants import AulaWidgetId
+from .models.aula_message_thread_models import AulaMessageType
 from .models.aula_notification_models import NotificationArea
 from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedError
 from .models.aula_parser import now
@@ -1056,6 +1057,21 @@ class AulaProxyClient:
             "otpInboxId": None,
         }
         await self._write("messaging.reply", body)
+
+    async def mark_thread_read(self, thread: AulaMessageThread) -> str | None:
+        """Tell Aula the user has read `thread` to its newest message, as opening it in Aula's
+        portal does; that message's id, or None where the newest page has none to read and
+        nothing is sent.
+
+        Raises:
+            PermissionError: The thread is sensitive, to be read in Aula only.
+        """
+        readable = {AulaMessageType.MESSAGE, AulaMessageType.MESSAGE_EDITED, AulaMessageType.MESSAGE_DELETED, AulaMessageType.AUTO_REPLY}
+        newest = next((message for message in await self.get_messages(thread) if message.message_type in readable), None)
+        if newest is None: return None
+        body: Dict[str, Any] = {"threadId": thread.id, "messageId": newest.id, "commonInboxId": None, "otpInboxId": None}
+        await self._write("messaging.setLastReadMessage", body)
+        return newest.id
 
     async def get_profile_picture(self, child: AulaChildProfile) -> AulaProfilePicture | None:
         """The child's profile picture as Aula tells it now; None where it has none.

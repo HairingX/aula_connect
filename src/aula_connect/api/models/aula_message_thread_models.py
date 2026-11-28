@@ -11,6 +11,9 @@ class AulaMessageType(StrEnum):
     RECIPIENTS_ADDED= "RecipientsAdded"
     RECIPIENTS_REMOVED = "RecipientsRemoved"
     MESSAGE = "Message"
+    MESSAGE_EDITED = "MessageEdited"
+    MESSAGE_DELETED = "MessageDeleted"
+    AUTO_REPLY = "AutoReply"
 
 @dataclass
 class AulaThreadRecipient:
@@ -18,6 +21,10 @@ class AulaThreadRecipient:
     answer_directly_name: str
     full_name: str
     metadata: str
+    role: str = ""
+    """Their role in Aula: "employee", "guardian" or "child"; empty where Aula does not say."""
+    institution_profile_id: int | None = None
+    """The institution profile whose mailbox it is, where Aula says."""
 
 @dataclass
 class AulaMessageText:

@@ -80,6 +80,7 @@ def _overview(status: int) -> Callable[[SimulatedAulaApi], None]:
 
 
 WRITES = {
+    "messaging.setLastReadMessage",
     "presence.updateStatusByInstitutionProfileIds",
     "calendar.addVacation",
     "calendar.deleteEvent",
@@ -432,6 +433,53 @@ def test_a_reply_the_portal_would_not_send_is_refused_and_nothing_sent(text: str
     async def act(client: AulaClient, child: AulaChildProfile) -> None:
         with pytest.raises(ValueError, match=message):
             await client.reply(7, text)
+
+    _, aula, _ = _run(arrange, act)
+    assert _written(aula) == []
+
+
+def _sender(name: str, role: str, profile: int) -> dict[str, object]:
+    return {"answerDirectlyName": name, "fullName": name, "metadata": "", "mailBoxOwner": {"id": profile, "portalRole": role}}
+
+
+def test_a_thread_is_marked_read_to_its_newest_message_as_aula_s_portal_does() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads = [{**_thread(7, [101], "2026-12-01T08:00:00+00:00"), "read": False}]
+        aula.messages = {
+            7: [
+                {"id": "m3", "messageType": "RecipientsAdded", "sendDateTime": "2026-12-01T09:00:00+00:00", "sender": _sender("Lærer", "employee", 31)},
+                {"id": "m2", "messageType": "Message", "sendDateTime": "2026-12-01T08:00:00+00:00", "sender": _sender("Lærer", "employee", 31), "text": {"html": "<p>Hej</p>"}},
+                {"id": "m1", "messageType": "Message", "sendDateTime": "2026-11-30T08:00:00+00:00", "sender": _sender("Pat", "guardian", 21), "text": {"html": "<p>Godt</p>"}},
+            ]
+        }
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        [thread] = await client.get_message_threads()
+        messages = await client.get_messages(thread)
+        marked = await client.mark_thread_read(thread)
+        [after] = await client.get_message_threads()
+        return thread, messages, marked, after
+
+    (thread, messages, marked, after), aula, _ = _run(arrange, act)
+    assert not thread.read and after.read
+    assert marked == "m2"
+    assert [(message.sender.role, message.sender.institution_profile_id) for message in messages if message.sender] == [
+        ("employee", 31),
+        ("employee", 31),
+        ("guardian", 21),
+    ]
+    assert _written(aula) == ["messaging.setLastReadMessage"]
+
+
+def test_a_thread_with_nothing_to_read_is_not_marked_and_a_sensitive_one_is_not_read() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads = [_thread(7, [101], "2026-12-01T08:00:00+00:00"), {**_thread(8, [101], "2026-12-01T08:00:00+00:00"), "sensitive": True}]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        empty, sensitive = await client.get_message_threads()
+        assert await client.mark_thread_read(empty) is None
+        with pytest.raises(PermissionError):
+            await client.mark_thread_read(sensitive)
 
     _, aula, _ = _run(arrange, act)
     assert _written(aula) == []
