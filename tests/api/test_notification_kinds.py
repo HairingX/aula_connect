@@ -14,7 +14,6 @@ from aula_connect.api.models.aula_notification_models import (
     MODULE_AREAS,
     NOTIFICATION_MODELS,
     AulaAlbumNotification,
-    AulaCalendarEventNotification,
     AulaGalleryNotification,
     AulaInvitedToRepeatingEventNotification,
     AulaMessageNotification,
@@ -23,6 +22,7 @@ from aula_connect.api.models.aula_notification_models import (
     AulaNotificationBase,
     AulaPostNotification,
     AulaTaggedInMediaNotification,
+    AulaVacationResponseRequiredNotification,
     AulaWidgetNotification,
     NotificationArea,
     NotificationEventType,
@@ -105,8 +105,7 @@ def test_a_field_aula_sends_of_another_kind_is_none() -> None:
         "weekdayMask": "Monday",
         "dayInMonth": True,
     }
-    parsed = AulaNotificationParser.parse_as(NOTIFICATION_MODELS[NotificationEventType.INVITED_TO_REPEATING_EVENT], data)
-    assert isinstance(parsed, AulaCalendarEventNotification)
+    parsed = AulaNotificationParser.parse_as(AulaInvitedToRepeatingEventNotification, data)
     assert (parsed.notification_area, parsed.notification_type, parsed.event_id, parsed.title) == (None, None, None, None)
     assert (parsed.is_all_day_event, parsed.start_datetime, parsed.end_datetime) == (None, None, None)
     media = AulaNotificationParser.parse_as(AulaGalleryNotification, {"notificationId": "x", "mediaIds": [1, "2", None, True]})
@@ -116,15 +115,18 @@ def test_a_field_aula_sends_of_another_kind_is_none() -> None:
     assert AulaNotificationParser.parse_as(AulaInvitedToRepeatingEventNotification, days).weekday_mask == [True]
 
 
-def test_a_number_aula_sends_as_text_is_read_as_one() -> None:
-    parsed = AulaNotificationParser.parse_as(AulaMessageNotification, {"notificationId": "x", "threadId": "42", "institutionCode": 123})
-    assert (parsed.thread_id, parsed.institution_code) == (42, "123")
+def test_a_number_aula_sends_as_text_or_a_text_as_a_number_is_none_never_converted() -> None:
+    data = {"notificationId": "x", "threadId": "42", "folderId": 3.7, "institutionCode": 123, "senderName": 1.5}
+    parsed = AulaNotificationParser.parse_as(AulaMessageNotification, data)
+    assert (parsed.thread_id, parsed.folder_id, parsed.institution_code, parsed.sender_name) == (None, None, None, None)
 
 
-def test_a_known_event_type_from_another_area_is_read_into_that_areas_model() -> None:
-    data = {"notificationId": "x", "notificationArea": "Gallery", "notificationEventType": "NewMedia", "albumId": 3, "mediaIds": [4]}
+def test_a_known_event_type_is_read_into_its_model_whatever_area_aula_sends_it_from() -> None:
+    data = {"notificationId": "x", "notificationArea": "Gallery", "notificationEventType": "NewMedia", "albumId": 3, "mediaId": 4}
     parsed = AulaNotificationParser.parse_notification(cast(Any, data))
-    assert type(parsed) is AulaGalleryNotification and parsed.media_ids == [4] and parsed.event_type is NotificationEventType.NEW_MEDIA_IN_ALBUM
+    assert type(parsed) is AulaNewMediaNotification and parsed.media_id == 4 and parsed.notification_area == "Gallery"
+    calendar = {"notificationId": "y", "notificationArea": "Calendar", "notificationEventType": "VacationResponseRequired"}
+    assert type(AulaNotificationParser.parse_notification(cast(Any, calendar))) is AulaVacationResponseRequiredNotification
 
 
 def test_an_event_type_not_known_keeps_its_name_in_its_areas_model() -> None:
@@ -135,10 +137,10 @@ def test_an_event_type_not_known_keeps_its_name_in_its_areas_model() -> None:
 
 
 def test_an_area_not_known_keeps_its_names_with_what_every_notification_has() -> None:
-    data = {"notificationId": "x", "notificationArea": "Homework", "notificationEventType": "NewMedia", "institutionProfileId": 21}
+    data = {"notificationId": "x", "notificationArea": "Homework", "notificationEventType": "HomeworkGiven", "institutionProfileId": 21}
     parsed = AulaNotificationParser.parse_notification(cast(Any, data))
     assert type(parsed) is AulaNotification
-    assert (parsed.notification_area, parsed.notification_event_type, parsed.institution_profile_id) == ("Homework", "NewMedia", 21)
+    assert (parsed.notification_area, parsed.notification_event_type, parsed.institution_profile_id) == ("Homework", "HomeworkGiven", 21)
     assert notification_model(None, None) is AulaNotification
 
 
@@ -218,7 +220,8 @@ def test_a_notification_read_needs_only_its_id() -> None:
 
 
 def _own_fields(model: type[AulaNotification]) -> str:
-    inherited = {item.name for item in fields(model.__mro__[1])}
+    base = AREA_MODELS[model.NOTIFICATION_AREA] if model.NOTIFICATION_AREA and model.NOTIFICATION_EVENT_TYPE else AulaNotification
+    inherited = {item.name for item in fields(base)}
     return ", ".join(f"`{item.metadata['aula']}`" for item in fields(model) if item.name not in inherited) or "-"
 
 

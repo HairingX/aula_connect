@@ -80,12 +80,13 @@ def test_clearing_parts_of_aula_deletes_the_badges_of_their_areas_by_the_parts_n
     assert left == left_known == ["PostSharedWithMe:501:Alert", "NewMessagePrivateInbox:7:Badge", "NewMedia:9:Badge"]
 
 
-def test_opening_an_album_deletes_its_notifications_that_it_was_shared_or_had_pictures_added_with_their_twins() -> None:
+def test_opening_an_album_deletes_its_notifications_that_it_was_shared_or_had_pictures_added_and_no_others() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str], list[AulaNotification], int]:
         aula.notifications = [
             _note("AlbumShared:1:Badge", "Gallery", albumId=701),
             _note("AlbumShared:1:Alert", "Gallery", albumId=701),
             _note("MediaAddedToAlbum:2:Badge", "Gallery", albumId=701, mediaIds=[801]),
+            _note("MediaAddedToAlbum:2:Alert", "Gallery"),
             _note("MediaAddedToAlbum:3:Badge", "Gallery", albumId=702),
             _note("NewMedia:4:Badge", "Album", albumId=701, mediaId=801),
         ]
@@ -99,11 +100,11 @@ def test_opening_an_album_deletes_its_notifications_that_it_was_shared_or_had_pi
 
     deleted, left, again, sent = _client_run(act)
     assert deleted == ["AlbumShared:1:Badge", "AlbumShared:1:Alert", "MediaAddedToAlbum:2:Badge"]
-    assert left == ["MediaAddedToAlbum:3:Badge", "NewMedia:4:Badge"]
+    assert left == ["MediaAddedToAlbum:2:Alert", "MediaAddedToAlbum:3:Badge", "NewMedia:4:Badge"]
     assert again == [] and sent == 1
 
 
-def test_showing_pictures_deletes_the_badges_of_those_new_and_tagged_with_their_twins() -> None:
+def test_showing_pictures_deletes_the_badges_of_those_new_and_tagged_and_not_their_alerts() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str]]:
         aula.notifications = [
             _note("NewMedia:4:Badge", "Album", albumId=701, mediaId=801),
@@ -118,5 +119,5 @@ def test_showing_pictures_deletes_the_badges_of_those_new_and_tagged_with_their_
         return [note.notification_id for note in deleted], [str(note["notificationId"]) for note in aula.notifications]
 
     deleted, left = _client_run(act)
-    assert deleted == ["NewMedia:4:Badge", "TaggedInMedia:11-802:Badge", "NewMedia:4:Alert"]
-    assert left == ["NewMedia:5:Badge", "TaggedInMedia:11-803:Alert"]
+    assert deleted == ["NewMedia:4:Badge", "TaggedInMedia:11-802:Badge"]
+    assert left == ["NewMedia:4:Alert", "NewMedia:5:Badge", "TaggedInMedia:11-803:Alert"]

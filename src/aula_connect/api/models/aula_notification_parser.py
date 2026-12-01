@@ -52,9 +52,9 @@ class AulaNotificationParser(AulaParser):
                     raise ValueError("A notification has no id")
                 return value
             case "int":
-                return AulaParser._parse_nullable_int_safe(value)
+                return value if isinstance(value, int) and not isinstance(value, bool) else None
             case "str":
-                return str(value) if isinstance(value, str | int | float) and not isinstance(value, bool) else None
+                return value if isinstance(value, str) else None
             case "bool":
                 return value if isinstance(value, bool) else None
             case "datetime":
@@ -101,7 +101,8 @@ class AulaNotificationParser(AulaParser):
 
     @staticmethod
     def parse_notification(data: AulaNotificationData | None) -> AulaNotification | None:
-        """A notification as the model of its kind (see `notification_model`), None for no data.
+        """A notification as the model of its event type where that is known, else of its area
+        where that is known, else as what every notification has; None for no data.
 
         Raises:
             ValueError: The notification has no id.

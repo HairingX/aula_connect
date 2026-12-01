@@ -1,7 +1,8 @@
-"""Aula's notifications: a model for each kind Aula's own web app knows, under the area it is from.
+"""Aula's notifications: a model for each event type Aula's own web app knows, and one for each area.
 
-Every field Aula may leave out, or send as null, is None where it does; a notification of an
-event type or an area not known keeps the names Aula sent, with what every notification has.
+A model has only the fields Aula was seen to send of its kind, or its web app reads of it. Every
+field is None where Aula leaves it out, or sends null or a value of another kind; a notification
+of an event type and an area not known keeps the names Aula sent, with what every notification has.
 """
 
 from __future__ import annotations
@@ -176,15 +177,15 @@ def twin_key(notification_id: str) -> str:
 
 @dataclass(kw_only=True)
 class AulaNotification:
-    """What every notification has; all that is read of one of an area not known.
+    """What every notification has; all that is read of one of an event type and an area not known.
 
     The area, event type and type are the names Aula sent, known or not.
     """
 
     NOTIFICATION_AREA: ClassVar[NotificationArea | None] = None
-    """The area this model is for; None for every area."""
+    """The area this model is for; None where Aula's web app ties it to none."""
     NOTIFICATION_EVENT_TYPE: ClassVar[NotificationEventType | None] = None
-    """The event type this model is for; None for every event type of its area."""
+    """The event type this model is for; None for every event type not known."""
 
     notification_id: str = field(metadata={"aula": "notificationId", "read": "id"})
     notification_area: str | None = _str("notificationArea")
@@ -196,7 +197,6 @@ class AulaNotification:
     institution_profile_id: int | None = _int("institutionProfileId")
     """The profile the notification is for, which Aula takes with it to delete it."""
     related_child_institution_profile_id: int | None = _int("relatedChildInstitutionProfileId")
-    related_child_name: str | None = _str("relatedChildName")
 
     @property
     def area(self) -> NotificationArea | None:
@@ -218,7 +218,7 @@ def _known[E: StrEnum](kind: type[E], value: object) -> E | None:
     return next((member for member in kind if member == value), None)
 
 
-# Areas.
+# Areas, for a notification of an event type not known.
 
 
 @dataclass(kw_only=True)
@@ -226,8 +226,9 @@ class AulaAdministrationNotification(AulaNotification):
     """A notification to a group's administrators, such as of what was reported."""
 
     NOTIFICATION_AREA = NotificationArea.ADMINISTRATION
-    shared_group_ids: list[int] | None = _ints("sharedGroupIds")
-    """The groups what it is about is shared with."""
+    post_id: int | None = _int("postId")
+    comment_id: int | None = _int("commentId")
+    media_id: int | None = _int("mediaId")
 
 
 @dataclass(kw_only=True)
@@ -237,21 +238,14 @@ class AulaAlbumNotification(AulaNotification):
     NOTIFICATION_AREA = NotificationArea.ALBUM
     album_id: int | None = _int("albumId")
     media_id: int | None = _int("mediaId")
-    related_institution: str | None = _str("relatedInstitution")
+    related_child_name: str | None = _str("relatedChildName")
 
 
 @dataclass(kw_only=True)
 class AulaCalendarEventNotification(AulaNotification):
-    """A notification of a calendar event, such as an invitation to answer."""
+    """A notification of the calendar."""
 
     NOTIFICATION_AREA = NotificationArea.CALENDAR
-    event_id: int | None = _int("eventId")
-    title: str | None = _str("title")
-    start_datetime: datetime | None = _time("startTime")
-    end_datetime: datetime | None = _time("endTime")
-    is_all_day_event: bool | None = _bool("isAllDayEvent")
-    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
-    """The occurrence of a repeating event it is about."""
 
 
 @dataclass(kw_only=True)
@@ -259,13 +253,12 @@ class AulaDocumentNotification(AulaNotification):
     """A notification of a document or a common file."""
 
     NOTIFICATION_AREA = NotificationArea.DOCUMENTS
-    document_id: int | None = _int("documentId")
     common_file_id: int | None = _int("commonFileId")
 
 
 @dataclass(kw_only=True)
 class AulaFileScanningNotification(AulaNotification):
-    """A notification that Aula's scan refused a file put somewhere."""
+    """A notification that Aula's scan refused a file."""
 
     NOTIFICATION_AREA = NotificationArea.FILE_SCANNING
 
@@ -276,8 +269,9 @@ class AulaGalleryNotification(AulaNotification):
 
     NOTIFICATION_AREA = NotificationArea.GALLERY
     album_id: int | None = _int("albumId")
+    album_name: str | None = _str("albumName")
     media_ids: list[int] | None = _ints("mediaIds")
-    related_institution: str | None = _str("relatedInstitution")
+    related_child_name: str | None = _str("relatedChildName")
 
 
 @dataclass(kw_only=True)
@@ -287,8 +281,6 @@ class AulaMessageNotification(AulaNotification):
     NOTIFICATION_AREA = NotificationArea.MESSAGES
     thread_id: int | None = _int("threadId")
     folder_id: int | None = _int("folderId")
-    common_inbox_id: int | None = _int("commonInboxId")
-    """The common inbox it is about; None for the user's own."""
     message_text: str | None = _str("messageText")
     sender_name: str | None = _str("senderName")
     related_institution: str | None = _str("relatedInstitution")
@@ -307,30 +299,16 @@ class AulaPostNotification(AulaNotification):
 
 @dataclass(kw_only=True)
 class AulaPresenceNotification(AulaNotification):
-    """A notification about presence, such as a vacation request to answer."""
+    """A notification about presence."""
 
     NOTIFICATION_AREA = NotificationArea.PRESENCE
-    start_datetime: datetime | None = _time("startDate")
-    end_datetime: datetime | None = _time("endDate")
-    is_presence_times_required: bool | None = _bool("isPresenceTimesRequired")
-    message_text: str | None = _str("noteToGuardians")
-    response_deadline: datetime | None = _time("responseDeadline")
-    vacation_registration_response_id: int | None = _int("vacationRegistrationResponseId")
-    vacation_request_name: str | None = _str("vacationRequestName")
 
 
 @dataclass(kw_only=True)
 class AulaScheduleNotification(AulaNotification):
-    """A notification of a lesson of the schedule."""
+    """A notification of the schedule."""
 
     NOTIFICATION_AREA = NotificationArea.SCHEDULE
-    event_id: int | None = _int("eventId")
-    title: str | None = _str("title")
-    start_datetime: datetime | None = _time("startTime")
-    end_datetime: datetime | None = _time("endTime")
-    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
-    notification_message: str | None = _str("notificationMessage")
-    """Aula's own words of what changed."""
 
 
 AREA_MODELS: Mapping[NotificationArea, type[AulaNotification]] = {
@@ -349,10 +327,71 @@ AREA_MODELS: Mapping[NotificationArea, type[AulaNotification]] = {
     )
     if model.NOTIFICATION_AREA is not None
 }
-"""The model of each area, for a notification of an event type not known in it."""
+"""The model of each area, for a notification of an event type not known."""
 
 
-# Messages.
+# Fields Aula's web app reads alike of several event types.
+
+
+@dataclass(kw_only=True)
+class _Titled(AulaNotification):
+    title: str | None = _str("title")
+
+
+@dataclass(kw_only=True)
+class _Event(_Titled):
+    event_id: int | None = _int("eventId")
+    start_datetime: datetime | None = _time("startTime")
+    end_datetime: datetime | None = _time("endTime")
+    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
+    """The occurrence of a repeating event it is about."""
+
+
+@dataclass(kw_only=True)
+class _Invitation(_Event):
+    is_all_day_event: bool | None = _bool("isAllDayEvent")
+    original_end_datetime: datetime | None = _time("originalEventEndTime")
+
+
+@dataclass(kw_only=True)
+class _Cancelled(_Titled):
+    start_datetime: datetime | None = _time("startTime")
+    cancelled_by: str | None = _str("cancelledBy")
+
+
+@dataclass(kw_only=True)
+class _Responder(_Titled):
+    event_id: int | None = _int("eventId")
+    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
+    responder_name: str | None = _str("responderName")
+
+
+@dataclass(kw_only=True)
+class _Lesson(_Titled):
+    event_id: int | None = _int("eventId")
+    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
+    notification_message: str | None = _str("notificationMessage")
+    """Aula's own words of what changed."""
+
+
+@dataclass(kw_only=True)
+class _OtherCalendar(_Titled):
+    other_calendar_person_name: str | None = _str("otherCalendarPersonName")
+
+
+@dataclass(kw_only=True)
+class _CommonInbox(_Titled):
+    common_inbox_id: int | None = _int("commonInboxId")
+    common_inbox_name: str | None = _str("commonInboxName")
+
+
+@dataclass(kw_only=True)
+class _Reported(AulaNotification):
+    shared_group_ids: list[int] | None = _ints("sharedGroupIds")
+    """The groups what was reported is shared with."""
+
+
+# Event types Aula's answers or web app tie to an area.
 
 
 @dataclass(kw_only=True)
@@ -363,246 +402,10 @@ class AulaNewMessagePrivateInboxNotification(AulaMessageNotification):
 
 
 @dataclass(kw_only=True)
-class AulaNewMessageCommonInboxNotification(AulaMessageNotification):
-    """A new message in a common inbox the user shares."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_MESSAGE_COMMON_INBOX
-
-
-@dataclass(kw_only=True)
-class AulaNewSensitiveMessagePrivateInboxNotification(AulaMessageNotification):
-    """A new message marked sensitive in the user's own inbox."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_SENSITIVE_MESSAGE_PRIVATE_INBOX
-
-
-@dataclass(kw_only=True)
-class AulaNewSensitiveMessageCommonInboxNotification(AulaMessageNotification):
-    """A new message marked sensitive in a common inbox the user shares."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_SENSITIVE_MESSAGE_COMMON_INBOX
-
-
-@dataclass(kw_only=True)
-class AulaAddedToCommonInboxNotification(AulaMessageNotification):
-    """The user was given a common inbox."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.ADDED_TO_COMMON_INBOX
-    common_inbox_name: str | None = _str("commonInboxName")
-
-
-@dataclass(kw_only=True)
-class AulaRemovedFromCommonInboxNotification(AulaMessageNotification):
-    """The user no longer shares a common inbox."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.REMOVED_FROM_COMMON_INBOX
-    common_inbox_name: str | None = _str("commonInboxName")
-
-
-# Calendar.
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToEventNoResponseRequiredNotification(AulaCalendarEventNotification):
-    """An invitation to an event that asks no answer."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_EVENT_NO_RESPONSE_REQUIRED
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToEventResponseRequiredNotification(AulaCalendarEventNotification):
-    """An invitation to an event that asks an answer."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_EVENT_RESPONSE_REQUIRED
-    original_end_datetime: datetime | None = _time("originalEventEndTime")
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToRepeatingEventNotification(AulaCalendarEventNotification):
-    """An invitation to a repeating event, which asks an answer."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_REPEATING_EVENT
-    original_end_datetime: datetime | None = _time("originalEventEndTime")
-    repeating_type: str | None = _str("repeatingType")
-    """How it repeats, such as weekly, daily or monthly."""
-    weekday_mask: list[bool] | None = _bools("weekdayMask")
-    """The days of the week it repeats on, as Aula marks them."""
-    day_in_month: int | None = _int("dayInMonth")
-    daily_interval: int | None = _int("dailyInterval")
-
-
-@dataclass(kw_only=True)
-class AulaEventChangedNoResponseRequiredNotification(AulaCalendarEventNotification):
-    """An event was changed, and asks no new answer."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CHANGED_NO_RESPONSE_REQUIRED
-
-
-@dataclass(kw_only=True)
-class AulaEventChangedResponseRequiredNotification(AulaCalendarEventNotification):
-    """An event was changed, and asks a new answer."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CHANGED_RESPONSE_REQUIRED
-    original_end_datetime: datetime | None = _time("originalEventEndTime")
-
-
-@dataclass(kw_only=True)
-class AulaEventCancelledNoReasonNotification(AulaCalendarEventNotification):
-    """An event was cancelled."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CANCELLED_NO_REASON
-    cancelled_by: str | None = _str("cancelledBy")
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToParentalMeetingNotification(AulaCalendarEventNotification):
-    """An invitation to a parental meeting."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_PARENTAL_MEETING
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToSchoolHomeMeetingNotification(AulaCalendarEventNotification):
-    """An invitation to a school-home meeting."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_SCHOOL_HOME_MEETING
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToPerformanceMeetingNotification(AulaCalendarEventNotification):
-    """An invitation to a performance meeting."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_PERFORMANCE_MEETING
-
-
-@dataclass(kw_only=True)
-class AulaGrantedRightsForOtherCalendarNotification(AulaCalendarEventNotification):
-    """The user was given rights to another person's calendar."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.GRANTED_RIGHTS_FOR_OTHER_CALENDAR
-    other_calendar_person_name: str | None = _str("otherCalendarPersonName")
-
-
-@dataclass(kw_only=True)
-class AulaRemovedRightsForOthersCalendarNotification(AulaCalendarEventNotification):
-    """The user lost rights to another person's calendar."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.REMOVED_RIGHTS_FOR_OTHERS_CALENDAR
-    other_calendar_person_name: str | None = _str("otherCalendarPersonName")
-
-
-@dataclass(kw_only=True)
-class AulaLostRoomBecauseOfExternalSchedulingNotification(AulaCalendarEventNotification):
-    """An event lost its room to a booking from outside Aula."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.LOST_ROOM_BECAUSE_OF_EXTERNAL_SCHEDULING
-    room_name: str | None = _str("roomName")
-
-
-@dataclass(kw_only=True)
-class AulaSomeoneElseRespondedToEventNotification(AulaCalendarEventNotification):
-    """Someone else answered an event on the user's behalf."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.SOMEONE_ELSE_RESPONDED_TO_EVENT
-    responder_name: str | None = _str("responderName")
-
-
-@dataclass(kw_only=True)
-class AulaSomeoneElseRemovedYourResponseToEventNotification(AulaCalendarEventNotification):
-    """Someone else took back the user's answer to an event."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.SOMEONE_ELSE_REMOVED_YOUR_RESPONSE_TO_EVENT
-    responder_name: str | None = _str("responderName")
-
-
-@dataclass(kw_only=True)
-class AulaEventCancelledBySomeoneElseNotification(AulaCalendarEventNotification):
-    """Someone else cancelled an event."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CANCELLED_BY_SOMEONE_ELSE
-    cancelled_by: str | None = _str("cancelledBy")
-
-
-@dataclass(kw_only=True)
-class AulaEventChangedBySomeoneElseNotification(AulaCalendarEventNotification):
-    """Someone else changed an event."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CHANGED_BY_SOMEONE_ELSE
-    updated_by: str | None = _str("updatedBy")
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToExceptionEventNotification(AulaCalendarEventNotification):
-    """An invitation to an occurrence of a repeating event that differs from the others."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_EXCEPTION_EVENT
-    original_end_datetime: datetime | None = _time("originalEventEndTime")
-
-
-@dataclass(kw_only=True)
-class AulaInvitedToSingleOccurrenceOfEventNotification(AulaCalendarEventNotification):
-    """An invitation to one occurrence of a repeating event."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_SINGLE_OCCURRENCE_OF_EVENT
-    original_end_datetime: datetime | None = _time("originalEventEndTime")
-
-
-@dataclass(kw_only=True)
-class AulaSingleOccurrenceEventCancelledNoReasonNotification(AulaCalendarEventNotification):
-    """One occurrence of a repeating event was cancelled."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.SINGLE_OCCURRENCE_EVENT_CANCELLED_NO_REASON
-    cancelled_by: str | None = _str("cancelledBy")
-
-
-@dataclass(kw_only=True)
-class AulaResourceReservationDeclinedNotification(AulaCalendarEventNotification):
-    """A booking of a resource, such as a room, for an event was declined."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.RESOURCE_RESERVATION_DECLINED
-    resource_name: str | None = _str("resourceName")
-    occurrence_date: datetime | None = _time("occurrenceDate")
-
-
-# Schedule.
-
-
-@dataclass(kw_only=True)
-class AulaSubstituteAddedNotification(AulaScheduleNotification):
-    """A lesson has a substitute teacher."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_SUBSTITUTE_ADDED
-
-
-@dataclass(kw_only=True)
-class AulaLessonNoteChangedNotification(AulaScheduleNotification):
-    """A lesson's note was changed."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_LESSON_NOTE_CHANGED
-
-
-# Posts.
-
-
-@dataclass(kw_only=True)
 class AulaPostSharedWithMeNotification(AulaPostNotification):
     """A post was shared with the user."""
 
     NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_SHARED_WITH_ME
-
-
-@dataclass(kw_only=True)
-class AulaPostWasRemovedFromGroupByAdminNotification(AulaPostNotification):
-    """An administrator took a post off a group."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_WAS_REMOVED_FROM_GROUP_BY_ADMIN
-
-
-@dataclass(kw_only=True)
-class AulaPostWasDeletedNotification(AulaPostNotification):
-    """A post was deleted."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_WAS_DELETED
 
 
 @dataclass(kw_only=True)
@@ -613,49 +416,6 @@ class AulaNewPostCommentNotification(AulaPostNotification):
     comment_id: int | None = _int("commentId")
 
 
-# Gallery and albums.
-
-
-@dataclass(kw_only=True)
-class AulaAlbumSharedNotification(AulaGalleryNotification):
-    """An album was shared with the user."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.ALBUM_SHARED
-    album_name: str | None = _str("albumName")
-
-
-@dataclass(kw_only=True)
-class AulaMediaAddedToAlbumNotification(AulaGalleryNotification):
-    """Pictures or videos were added to an album."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.MEDIA_ADDED_TO_ALBUM
-
-
-_TAGGED_MEDIA = re.compile(r"\d+")
-
-
-@dataclass(kw_only=True)
-class AulaTaggedInMediaNotification(AulaGalleryNotification):
-    """The user, or a child of theirs, was tagged in a picture or a video."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.TAGGED_IN_MEDIA
-
-    @property
-    def tagged_media_id(self) -> int | None:
-        """The picture or video, which Aula names only in the notification's id: after the
-        first '-' of its second ':'-separated part; None where it names none."""
-        return tagged_media_id(self.notification_id)
-
-
-def tagged_media_id(notification_id: str) -> int | None:
-    """The picture or video a notification's id names after the first '-' of its second
-    ':'-separated part, as Aula's portal reads a TaggedInMedia notification's; None for none."""
-    parts = notification_id.split(":")
-    pieces = parts[1].split("-") if len(parts) > 1 else []
-    found = _TAGGED_MEDIA.match(pieces[1]) if len(pieces) > 1 else None
-    return int(found.group()) if found else None
-
-
 @dataclass(kw_only=True)
 class AulaNewMediaNotification(AulaAlbumNotification):
     """A new picture or video in an album."""
@@ -663,7 +423,11 @@ class AulaNewMediaNotification(AulaAlbumNotification):
     NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_MEDIA_IN_ALBUM
 
 
-# Documents.
+@dataclass(kw_only=True)
+class AulaMediaAddedToAlbumNotification(AulaGalleryNotification):
+    """Pictures or videos were added to an album."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.MEDIA_ADDED_TO_ALBUM
 
 
 @dataclass(kw_only=True)
@@ -692,146 +456,184 @@ class AulaNewOrUpdatedSecureDocumentNotification(AulaDocumentNotification):
     """A secure document is new or was changed."""
 
     NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_OR_UPDATED_SECURE_DOCUMENT
-
-
-# Presence.
-
-
-@dataclass(kw_only=True)
-class AulaVacationResponseRequiredNotification(AulaPresenceNotification):
-    """A vacation request asks the guardian whether the child comes."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.VACATION_RESPONSE_REQUIRED
-
-
-@dataclass(kw_only=True)
-class AulaVacationRequestCancelledNoReasonNotification(AulaPresenceNotification):
-    """A vacation request was deleted."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.VACATION_REQUEST_CANCELLED_NO_REASON
-    title: str | None = _str("title")
-
-
-# Administration.
-
-
-@dataclass(kw_only=True)
-class AulaPostWasReportedNotification(AulaAdministrationNotification):
-    """A post was reported."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_WAS_REPORTED
-    post_id: int | None = _int("postId")
-
-
-@dataclass(kw_only=True)
-class AulaMediaWasReportedNotification(AulaAdministrationNotification):
-    """A picture or a video was reported."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.MEDIA_WAS_REPORTED
-    media_id: int | None = _int("mediaId")
-
-
-@dataclass(kw_only=True)
-class AulaCommentWasReportedNotification(AulaAdministrationNotification):
-    """A comment was reported."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.COMMENT_WAS_REPORTED
-    comment_id: int | None = _int("commentId")
-
-
-# File scanning.
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedPostNotification(AulaFileScanningNotification):
-    """A file put on a post was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_POST
-    post_id: int | None = _int("postId")
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedEventNotification(AulaFileScanningNotification):
-    """A file put on an event was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_EVENT
-    event_id: int | None = _int("eventId")
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedEventOccurrenceExceptionNotification(AulaFileScanningNotification):
-    """A file put on an occurrence of a repeating event was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_EVENT_OCCURRENCE_EXCEPTION
-    event_id: int | None = _int("eventId")
-    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedPrivateInboxMessageNotification(AulaFileScanningNotification):
-    """A file put on a message in the user's own inbox was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_PRIVATE_INBOX_MESSAGE
-    thread_id: int | None = _int("threadId")
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedOtpInboxMessageNotification(AulaFileScanningNotification):
-    """A file put on a message in a group home's inbox was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_OTP_INBOX_MESSAGE
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedCommonInboxMessageNotification(AulaFileScanningNotification):
-    """A file put on a message in a common inbox was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_COMMON_INBOX_MESSAGE
-    thread_id: int | None = _int("threadId")
-    common_inbox_id: int | None = _int("commonInboxId")
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedInternalSecureDocumentNotification(AulaFileScanningNotification):
-    """A file put on a secure document was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_INTERNAL_SECURE_DOCUMENT
     document_id: int | None = _int("documentId")
 
 
-@dataclass(kw_only=True)
-class AulaFileScanFailedExternalSecureFileNotification(AulaFileScanningNotification):
-    """A secure file put in Aula was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_EXTERNAL_SECURE_FILE
-    document_id: int | None = _int("documentId")
+# Event types tied to no area.
 
 
 @dataclass(kw_only=True)
-class AulaFileScanFailedAlbumNotification(AulaFileScanningNotification):
-    """A file put in an album was refused."""
+class AulaNewMessageCommonInboxNotification(AulaNotification):
+    """A new message in a common inbox the user shares."""
 
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_ALBUM
-    album_id: int | None = _int("albumId")
-
-
-@dataclass(kw_only=True)
-class AulaFileScanFailedProfilePictureNotification(AulaFileScanningNotification):
-    """A profile picture was refused."""
-
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_PROFILE_PICTURE
-    profile_picture_institution_profile_id: int | None = _int("profilePictureInstitutionProfileId")
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_MESSAGE_COMMON_INBOX
 
 
 @dataclass(kw_only=True)
-class AulaFileScanFailedCommonFileNotification(AulaFileScanningNotification):
-    """A common file was refused."""
+class AulaNewSensitiveMessagePrivateInboxNotification(AulaNotification):
+    """A new message marked sensitive in the user's own inbox."""
 
-    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_COMMON_FILE
-    common_file_id: int | None = _int("commonFileId")
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_SENSITIVE_MESSAGE_PRIVATE_INBOX
 
 
-# Event types Aula's web app ties to no area.
+@dataclass(kw_only=True)
+class AulaNewSensitiveMessageCommonInboxNotification(AulaNotification):
+    """A new message marked sensitive in a common inbox the user shares."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.NEW_SENSITIVE_MESSAGE_COMMON_INBOX
+
+
+@dataclass(kw_only=True)
+class AulaAddedToCommonInboxNotification(_CommonInbox):
+    """The user was given a common inbox."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.ADDED_TO_COMMON_INBOX
+
+
+@dataclass(kw_only=True)
+class AulaRemovedFromCommonInboxNotification(_CommonInbox):
+    """The user no longer shares a common inbox."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.REMOVED_FROM_COMMON_INBOX
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToEventNoResponseRequiredNotification(AulaNotification):
+    """An invitation to an event that asks no answer."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_EVENT_NO_RESPONSE_REQUIRED
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToEventResponseRequiredNotification(_Invitation):
+    """An invitation to an event that asks an answer."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_EVENT_RESPONSE_REQUIRED
+
+
+@dataclass(kw_only=True)
+class AulaSubstituteAddedNotification(_Lesson):
+    """A lesson has a substitute teacher."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_SUBSTITUTE_ADDED
+
+
+@dataclass(kw_only=True)
+class AulaLessonNoteChangedNotification(_Lesson):
+    """A lesson's note was changed."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_LESSON_NOTE_CHANGED
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToRepeatingEventNotification(_Invitation):
+    """An invitation to a repeating event, which asks an answer."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_REPEATING_EVENT
+    repeating_type: str | None = _str("repeatingType")
+    """How it repeats, such as weekly, daily or monthly."""
+    weekday_mask: list[bool] | None = _bools("weekdayMask")
+    """The days of the week it repeats on, as Aula marks them."""
+    day_in_month: int | None = _int("dayInMonth")
+    daily_interval: int | None = _int("dailyInterval")
+
+
+@dataclass(kw_only=True)
+class AulaEventChangedNoResponseRequiredNotification(_Event):
+    """An event was changed, and asks no new answer."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CHANGED_NO_RESPONSE_REQUIRED
+
+
+@dataclass(kw_only=True)
+class AulaEventChangedResponseRequiredNotification(_Invitation):
+    """An event was changed, and asks a new answer."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CHANGED_RESPONSE_REQUIRED
+
+
+@dataclass(kw_only=True)
+class AulaEventCancelledNoReasonNotification(_Cancelled):
+    """An event was cancelled."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CANCELLED_NO_REASON
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToParentalMeetingNotification(_Event):
+    """An invitation to a parental meeting."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_PARENTAL_MEETING
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToSchoolHomeMeetingNotification(_Event):
+    """An invitation to a school-home meeting."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_SCHOOL_HOME_MEETING
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToPerformanceMeetingNotification(_Event):
+    """An invitation to a performance meeting."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_PERFORMANCE_MEETING
+
+
+@dataclass(kw_only=True)
+class AulaGrantedRightsForOtherCalendarNotification(_OtherCalendar):
+    """The user was given rights to another person's calendar."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.GRANTED_RIGHTS_FOR_OTHER_CALENDAR
+
+
+@dataclass(kw_only=True)
+class AulaRemovedRightsForOthersCalendarNotification(_OtherCalendar):
+    """The user lost rights to another person's calendar."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.REMOVED_RIGHTS_FOR_OTHERS_CALENDAR
+
+
+@dataclass(kw_only=True)
+class AulaLostRoomBecauseOfExternalSchedulingNotification(_Titled):
+    """An event lost its room to a booking from outside Aula."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.LOST_ROOM_BECAUSE_OF_EXTERNAL_SCHEDULING
+    event_id: int | None = _int("eventId")
+    start_datetime: datetime | None = _time("startTime")
+    end_datetime: datetime | None = _time("endTime")
+    room_name: str | None = _str("roomName")
+
+
+@dataclass(kw_only=True)
+class AulaSomeoneElseRespondedToEventNotification(_Responder):
+    """Someone else answered an event on the user's behalf."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.SOMEONE_ELSE_RESPONDED_TO_EVENT
+
+
+@dataclass(kw_only=True)
+class AulaSomeoneElseRemovedYourResponseToEventNotification(_Responder):
+    """Someone else took back the user's answer to an event."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.SOMEONE_ELSE_REMOVED_YOUR_RESPONSE_TO_EVENT
+
+
+@dataclass(kw_only=True)
+class AulaPostWasRemovedFromGroupByAdminNotification(_Titled):
+    """An administrator took a post off a group."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_WAS_REMOVED_FROM_GROUP_BY_ADMIN
+    post_title: str | None = _str("postTitle")
+    group_name: str | None = _str("groupName")
+
+
+@dataclass(kw_only=True)
+class AulaPostWasDeletedNotification(_Titled):
+    """A post was deleted."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_WAS_DELETED
+    post_title: str | None = _str("postTitle")
 
 
 @dataclass(kw_only=True)
@@ -839,6 +641,102 @@ class AulaDashboardWasUpdatedNotification(AulaNotification):
     """A dashboard was changed."""
 
     NOTIFICATION_EVENT_TYPE = NotificationEventType.DASHBOARD_WAS_UPDATED
+
+
+@dataclass(kw_only=True)
+class AulaAlbumSharedNotification(AulaNotification):
+    """An album was shared with the user."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.ALBUM_SHARED
+    album_id: int | None = _int("albumId")
+
+
+_TAGGED_MEDIA = re.compile(r"\d+")
+
+
+def tagged_media_id(notification_id: str) -> int | None:
+    """The picture or video a notification's id names after the first '-' of its second
+    ':'-separated part, as Aula's portal reads a TaggedInMedia notification's; None for none."""
+    parts = notification_id.split(":")
+    pieces = parts[1].split("-") if len(parts) > 1 else []
+    found = _TAGGED_MEDIA.match(pieces[1]) if len(pieces) > 1 else None
+    return int(found.group()) if found else None
+
+
+@dataclass(kw_only=True)
+class AulaTaggedInMediaNotification(AulaNotification):
+    """The user, or a child of theirs, was tagged in a picture or a video."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.TAGGED_IN_MEDIA
+
+    @property
+    def tagged_media_id(self) -> int | None:
+        """The picture or video, which Aula names only in the notification's id: after the
+        first '-' of its second ':'-separated part; None where it names none."""
+        return tagged_media_id(self.notification_id)
+
+
+@dataclass(kw_only=True)
+class AulaVacationResponseRequiredNotification(AulaNotification):
+    """A vacation request asks the guardian whether the child comes."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.VACATION_RESPONSE_REQUIRED
+    start_datetime: datetime | None = _time("startDate")
+    end_datetime: datetime | None = _time("endDate")
+    is_presence_times_required: bool | None = _bool("isPresenceTimesRequired")
+    message_text: str | None = _str("noteToGuardians")
+    response_deadline: datetime | None = _time("responseDeadline")
+    vacation_registration_response_id: int | None = _int("vacationRegistrationResponseId")
+    vacation_request_name: str | None = _str("vacationRequestName")
+    related_child_name: str | None = _str("relatedChildName")
+
+
+@dataclass(kw_only=True)
+class AulaVacationRequestCancelledNoReasonNotification(_Titled):
+    """A vacation request was deleted."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.VACATION_REQUEST_CANCELLED_NO_REASON
+
+
+@dataclass(kw_only=True)
+class AulaPostWasReportedNotification(_Reported):
+    """A post was reported."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.POST_WAS_REPORTED
+    post_id: int | None = _int("postId")
+
+
+@dataclass(kw_only=True)
+class AulaMediaWasReportedNotification(_Reported):
+    """A picture or a video was reported."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.MEDIA_WAS_REPORTED
+    media_id: int | None = _int("mediaId")
+
+
+@dataclass(kw_only=True)
+class AulaCommentWasReportedNotification(_Reported):
+    """A comment was reported."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.COMMENT_WAS_REPORTED
+    comment_id: int | None = _int("commentId")
+
+
+@dataclass(kw_only=True)
+class AulaEventCancelledBySomeoneElseNotification(_Cancelled):
+    """Someone else cancelled an event."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CANCELLED_BY_SOMEONE_ELSE
+
+
+@dataclass(kw_only=True)
+class AulaEventChangedBySomeoneElseNotification(_Titled):
+    """Someone else changed an event."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.EVENT_CHANGED_BY_SOMEONE_ELSE
+    event_id: int | None = _int("eventId")
+    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
+    updated_by: str | None = _str("updatedBy")
 
 
 @dataclass(kw_only=True)
@@ -853,18 +751,38 @@ class AulaWidgetNotification(AulaNotification):
 
 
 @dataclass(kw_only=True)
-class AulaInvitedToSurveyNotification(AulaNotification):
+class AulaInvitedToExceptionEventNotification(_Invitation):
+    """An invitation to an occurrence of a repeating event that differs from the others."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_EXCEPTION_EVENT
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToSingleOccurrenceOfEventNotification(_Invitation):
+    """An invitation to one occurrence of a repeating event."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_SINGLE_OCCURRENCE_OF_EVENT
+
+
+@dataclass(kw_only=True)
+class AulaSingleOccurrenceEventCancelledNoReasonNotification(_Cancelled):
+    """One occurrence of a repeating event was cancelled."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.SINGLE_OCCURRENCE_EVENT_CANCELLED_NO_REASON
+
+
+@dataclass(kw_only=True)
+class AulaInvitedToSurveyNotification(_Titled):
     """An invitation to answer a survey."""
 
     NOTIFICATION_EVENT_TYPE = NotificationEventType.INVITED_TO_SURVEY
-    title: str | None = _str("title")
     content_html: str | None = _str("content.html")
     url: str | None = _str("url")
     """Where the survey is answered."""
 
 
 @dataclass(kw_only=True)
-class AulaDeletionRulesInfoNotification(AulaNotification):
+class AulaDeletionRulesInfoNotification(_Titled):
     """Aula tells when it deletes what."""
 
     NOTIFICATION_EVENT_TYPE = NotificationEventType.DELETION_RULES_INFO
@@ -872,12 +790,112 @@ class AulaDeletionRulesInfoNotification(AulaNotification):
 
 
 @dataclass(kw_only=True)
-class AulaGeneralInformationSentNotification(AulaNotification):
+class AulaResourceReservationDeclinedNotification(_Titled):
+    """A booking of a resource, such as a room, for an event was declined."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.RESOURCE_RESERVATION_DECLINED
+    event_id: int | None = _int("eventId")
+    start_datetime: datetime | None = _time("startTime")
+    resource_name: str | None = _str("resourceName")
+    occurrence_date: datetime | None = _time("occurrenceDate")
+
+
+@dataclass(kw_only=True)
+class AulaGeneralInformationSentNotification(_Titled):
     """General information sent to the users."""
 
     NOTIFICATION_EVENT_TYPE = NotificationEventType.GENERAL_INFORMATION_SENT
-    title: str | None = _str("title")
     content_html: str | None = _str("content.html")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedPostNotification(_Titled):
+    """A file put on a post was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_POST
+    post_id: int | None = _int("postId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedEventNotification(_Titled):
+    """A file put on an event was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_EVENT
+    event_id: int | None = _int("eventId")
+    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedEventOccurrenceExceptionNotification(_Titled):
+    """A file put on an occurrence of a repeating event was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_EVENT_OCCURRENCE_EXCEPTION
+    event_id: int | None = _int("eventId")
+    occurrence_datetime: datetime | None = _time("occurrenceDateTime")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedPrivateInboxMessageNotification(_Titled):
+    """A file put on a message in the user's own inbox was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_PRIVATE_INBOX_MESSAGE
+    thread_id: int | None = _int("threadId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedOtpInboxMessageNotification(_Titled):
+    """A file put on a message in a group home's inbox was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_OTP_INBOX_MESSAGE
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedCommonInboxMessageNotification(_Titled):
+    """A file put on a message in a common inbox was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_COMMON_INBOX_MESSAGE
+    thread_id: int | None = _int("threadId")
+    common_inbox_id: int | None = _int("commonInboxId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedInternalSecureDocumentNotification(_Titled):
+    """A file put on a secure document was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_INTERNAL_SECURE_DOCUMENT
+    document_id: int | None = _int("documentId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedExternalSecureFileNotification(_Titled):
+    """A secure file put in Aula was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_EXTERNAL_SECURE_FILE
+    document_id: int | None = _int("documentId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedAlbumNotification(_Titled):
+    """A file put in an album was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_ALBUM
+    album_id: int | None = _int("albumId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedProfilePictureNotification(_Titled):
+    """A profile picture was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_PROFILE_PICTURE
+    profile_picture_institution_profile_id: int | None = _int("profilePictureInstitutionProfileId")
+
+
+@dataclass(kw_only=True)
+class AulaFileScanFailedCommonFileNotification(_Titled):
+    """A common file was refused."""
+
+    NOTIFICATION_EVENT_TYPE = NotificationEventType.FILE_SCAN_FAILED_COMMON_FILE
+    common_file_id: int | None = _int("commonFileId")
 
 
 @dataclass(kw_only=True)
@@ -900,45 +918,39 @@ NOTIFICATION_MODELS: Mapping[NotificationEventType, type[AulaNotification]] = {
 
 
 def notification_model(area: object, event_type: object) -> type[AulaNotification]:
-    """The model a notification of `area` and `event_type`, as Aula names them, is read into.
-
-    It is the event type's where the type is known and it comes from the type's own area, or
-    the type has none; else its area's, where the area is known; else the one every
-    notification has.
-    """
+    """The model a notification of `area` and `event_type`, as Aula names them, is read into:
+    its event type's where that is known, whatever its area; else its area's, where that is
+    known; else the one every notification has."""
     known_type = _known(NotificationEventType, event_type)
-    kind = None if known_type is None else NOTIFICATION_MODELS[known_type]
-    if kind is not None and kind.NOTIFICATION_AREA in (None, area):
-        return kind
+    if known_type is not None:
+        return NOTIFICATION_MODELS[known_type]
     known_area = _known(NotificationArea, area)
     return AulaNotification if known_area is None else AREA_MODELS[known_area]
 
 
 def shown_media_id(notification: AulaNotification) -> int | None:
-    """The picture or video a notification is about, as Aula's portal tells it to know which are new."""
-    if notification.notification_event_type == NotificationEventType.TAGGED_IN_MEDIA:
-        return tagged_media_id(notification.notification_id)
-    return notification.media_id if isinstance(notification, AulaAlbumNotification) else None
+    """The picture or video a notification of a new one, or of one the user is tagged in, is about."""
+    if isinstance(notification, AulaTaggedInMediaNotification):
+        return notification.tagged_media_id
+    return notification.media_id if isinstance(notification, AulaNewMediaNotification) else None
 
 
 def opened_album(notifications: Iterable[AulaNotification], album_id: int) -> list[AulaNotification]:
-    """The notifications opening the album `album_id` deletes in Aula's portal: those that it was
-    shared or had pictures added."""
-    types = (NotificationEventType.ALBUM_SHARED, NotificationEventType.MEDIA_ADDED_TO_ALBUM)
+    """The notifications Aula's portal deletes when the album `album_id` is opened: those that it
+    was shared or had pictures added, shown either way."""
     return [
         found for found in notifications
-        if found.notification_event_type in types and isinstance(found, AulaAlbumNotification | AulaGalleryNotification) and found.album_id == album_id
+        if isinstance(found, AulaAlbumSharedNotification | AulaMediaAddedToAlbumNotification) and found.album_id == album_id
     ]
 
 
 def shown_media(notifications: Iterable[AulaNotification], media_ids: Iterable[int]) -> list[AulaNotification]:
-    """The badges showing the pictures and videos `media_ids` deletes in Aula's portal: those of
-    each new and of each the user is tagged in."""
+    """The notifications Aula's portal deletes when the pictures and videos `media_ids` are shown:
+    the badges of each new one and of each the user is tagged in, and no others."""
     shown = set(media_ids)
-    types = (NotificationEventType.NEW_MEDIA_IN_ALBUM, NotificationEventType.TAGGED_IN_MEDIA)
     return [
         found for found in notifications
-        if found.notification_event_type in types and found.notification_type == NotificationType.BADGE and shown_media_id(found) in shown
+        if found.notification_type == NotificationType.BADGE and (media_id := shown_media_id(found)) is not None and media_id in shown
     ]
 
 

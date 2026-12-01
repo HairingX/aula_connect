@@ -192,6 +192,9 @@
   "GET profiles.getProfilesByLogin data.profiles[].children[].id",
   "GET profiles.getProfilesByLogin data.profiles[].children[].institutionProfile.id"
  ],
+ "GET calendar.getImportantDates data[].id": [
+  "GET presence.getPresenceTemplates data.presenceWeekTemplates[].dayTemplates[].vacation.id"
+ ],
  "GET calendar.geteventsbygroupid data[].id": [
   "POST calendar.getEventsByProfileIdsAndResourceIds data[].id"
  ],
@@ -209,6 +212,7 @@
  ],
  "GET calendar.geteventsbygroupid data[].lesson.participants[].teacherId": [
   "GET gallery.getAlbums data[].creator.id",
+  "GET gallery.getMedia data.album.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.sender.mailBoxOwner.id",
@@ -349,12 +353,16 @@
   "GET gallery.getAlbums data[].creator.id",
   "GET gallery.getMediaById data.creator.id",
   "GET messaging.getMessagesForThread data.recipients[].mailBoxOwner.id",
+  "GET messaging.getThreads data.threads[].recipients[].mailBoxOwner.id",
+  "GET posts.getAllPosts data.posts[].attachments[].creator.id",
   "GET posts.getAllPosts data.posts[].ownerProfile.id"
  ],
  "GET gallery.getMedia data.album.creator.profilePicture.id": [
   "GET gallery.getAlbums data[].creator.profilePicture.id",
   "GET gallery.getMediaById data.creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.recipients[].profilePicture.id",
+  "GET messaging.getThreads data.threads[].recipients[].profilePicture.id",
+  "GET posts.getAllPosts data.posts[].attachments[].creator.profilePicture.id",
   "GET posts.getAllPosts data.posts[].ownerProfile.profilePicture.id"
  ],
  "GET gallery.getMedia data.album.id": [
@@ -460,6 +468,7 @@
   "GET calendar.getEventById data.timeSlot.timeSlots[].answers[].instProfile.id",
   "GET consents.getConsentResponses data[].institutionProfile.id",
   "GET gallery.getAlbums data[].creator.id",
+  "GET gallery.getMedia data.album.creator.id",
   "GET gallery.getMedia data.results[].tags[].id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.id",
@@ -821,6 +830,7 @@
   "GET calendar.getEventById data.invitees[].instProfile.id",
   "GET calendar.getEventById data.timeSlot.timeSlots[].answers[].instProfile.id",
   "GET gallery.getAlbums data[].creator.id",
+  "GET gallery.getMedia data.album.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.sender.mailBoxOwner.id",
@@ -838,6 +848,7 @@
  "GET messaging.getThreads data.threads[].recipients[].profilePicture.id": [
   "GET calendar.getEventById data.timeSlot.timeSlots[].answers[].instProfile.profilePicture.id",
   "GET gallery.getAlbums data[].creator.profilePicture.id",
+  "GET gallery.getMedia data.album.creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.messages[].attachments[].creator.profilePicture.id",
@@ -866,6 +877,7 @@
  ],
  "GET posts.getAllPosts data.posts[].attachments[].creator.id": [
   "GET gallery.getAlbums data[].creator.id",
+  "GET gallery.getMedia data.album.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.sender.mailBoxOwner.id",
@@ -882,6 +894,7 @@
  ],
  "GET posts.getAllPosts data.posts[].attachments[].creator.profilePicture.id": [
   "GET gallery.getAlbums data[].creator.profilePicture.id",
+  "GET gallery.getMedia data.album.creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.profilePicture.id",
   "GET messaging.getMessagesForThread data.messages[].attachments[].creator.profilePicture.id",
@@ -1355,6 +1368,25 @@
   "GET profiles.getProfileMasterData data.institutionProfiles[].relations[].id",
   "GET profiles.getProfilesByLogin data.profiles[].children[].id",
   "GET profiles.getProfilesByLogin data.profiles[].children[].institutionProfile.id"
+ ],
+ "GET presence.getPresenceTemplates data.presenceWeekTemplates[].dayTemplates[].vacation.creatorInstProfileId": [
+  "GET calendar.getEventById data.invitees[].instProfile.id",
+  "GET calendar.getEventById data.timeSlot.timeSlots[].answers[].concerningProfile.id",
+  "GET consents.getConsentResponses data[].institutionProfile.id",
+  "GET messaging.getMessagesForThread data.recipients[].mailBoxOwner.id",
+  "GET posts.getAllPosts data.posts[].relatedProfiles[].id",
+  "GET presence.getDailyOverview data[].institutionProfile.id",
+  "GET presence.getPresenceStates data[].uniStudent.id",
+  "GET presence.getVacationRegistrationsByChildren data[].child.id",
+  "GET profiles.getContactlist data[].relations[].id",
+  "GET profiles.getProfileContext data.institutionProfile.relations[].id",
+  "GET profiles.getProfileContext data.institutions[].children[].id",
+  "GET profiles.getProfileMasterData data.institutionProfiles[].relations[].id",
+  "GET profiles.getProfilesByLogin data.profiles[].children[].id",
+  "GET profiles.getProfilesByLogin data.profiles[].children[].institutionProfile.id"
+ ],
+ "GET presence.getPresenceTemplates data.presenceWeekTemplates[].dayTemplates[].vacation.id": [
+  "GET calendar.getImportantDates data[].id"
  ],
  "GET presence.getPresenceTemplates data.presenceWeekTemplates[].institutionProfile.id": [
   "GET calendar.getEventById data.invitees[].instProfile.id",
@@ -1859,6 +1891,7 @@
  ],
  "POST calendar.getEventsByProfileIdsAndResourceIds data[].lesson.participants[].teacherId": [
   "GET gallery.getAlbums data[].creator.id",
+  "GET gallery.getMedia data.album.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.attachments[].media.creator.id",
   "GET messaging.getMessagesForThread data.firstMessage.sender.mailBoxOwner.id",
@@ -1925,6 +1958,27 @@
   "GET gallery.getAlbums data[].id"
  ],
  "notification Album/NewMedia institutionProfileId": [
+  "GET calendar.getEventById data.invitees[].instProfile.id",
+  "GET calendar.getEventById data.timeSlot.timeSlots[].answers[].instProfile.id",
+  "GET consents.getConsentResponses data[].institutionProfile.id",
+  "GET messaging.getMessagesForThread data.firstMessage.sender.mailBoxOwner.id",
+  "GET messaging.getMessagesForThread data.mailBoxOwner.id",
+  "GET messaging.getMessagesForThread data.messages[].newRecipients[].mailBoxOwner.id",
+  "GET messaging.getMessagesForThread data.messages[].sender.mailBoxOwner.id",
+  "GET messaging.getMessagesForThread data.recipients[].mailBoxOwner.id",
+  "GET messaging.getMessagesForThread data.threadCreator.mailBoxOwner.id",
+  "GET messaging.getThreads data.threads[].creator.mailBoxOwner.id",
+  "GET messaging.getThreads data.threads[].mailBoxOwner.id",
+  "GET posts.getById data.relatedProfiles[].id",
+  "GET profiles.getProfileContext data.institutionProfile.id",
+  "GET profiles.getProfileMasterData data.institutionProfiles[].id",
+  "GET profiles.getProfilesByLogin data.profiles[].institutionProfiles[].id"
+ ],
+ "notification Gallery/MediaAddedToAlbum albumId": [
+  "GET gallery.getAlbums data[].id",
+  "GET gallery.getMedia data.album.id"
+ ],
+ "notification Gallery/MediaAddedToAlbum institutionProfileId": [
   "GET calendar.getEventById data.invitees[].instProfile.id",
   "GET calendar.getEventById data.timeSlot.timeSlots[].answers[].instProfile.id",
   "GET consents.getConsentResponses data[].institutionProfile.id",

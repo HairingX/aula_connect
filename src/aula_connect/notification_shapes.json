@@ -40,6 +40,50 @@
    "str"
   ]
  },
+ "Gallery/MediaAddedToAlbum": {
+  ".": [
+   "object"
+  ],
+  "albumId": [
+   "int"
+  ],
+  "albumName": [
+   "null"
+  ],
+  "expires": [
+   "str"
+  ],
+  "institutionCode": [
+   "str"
+  ],
+  "institutionProfileId": [
+   "int"
+  ],
+  "mediaIds": [
+   "list"
+  ],
+  "notificationArea": [
+   "str"
+  ],
+  "notificationEventType": [
+   "str"
+  ],
+  "notificationId": [
+   "str"
+  ],
+  "notificationType": [
+   "str"
+  ],
+  "relatedChildInstitutionProfileId": [
+   "null"
+  ],
+  "relatedChildName": [
+   "null"
+  ],
+  "triggered": [
+   "str"
+  ]
+ },
  "Messages/NewMessagePrivateInbox": {
   ".": [
    "object"

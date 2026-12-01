@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 
 import pytest
@@ -39,41 +39,29 @@ def _notification(area: str, **fields: object) -> Any:
     return {**COMMON, "notificationArea": area, **fields}
 
 
-def test_each_area_of_notification_is_read_into_its_own_model() -> None:
+def test_a_notification_of_an_event_type_not_known_is_read_into_its_areas_model() -> None:
     notifications = AulaNotificationParser.parse_notification_response(
         cast(
             Any,
             {
                 "data": [
-                    _notification("Calendar", eventId=7, title="Trip", isAllDayEvent=True, startTime="2027-01-05T08:00:00+00:00", endTime="2027-01-05T15:00:00+00:00"),
+                    _notification("Calendar", eventId=7, title="Trip"),
                     _notification("Messages", threadId=5, senderName="Teacher", messageText="Hello", relatedInstitution="School"),
-                    _notification("Album", albumId=3, mediaId=4, relatedInstitution="School"),
-                    _notification("Gallery", albumId=3, mediaIds=[4, 5], relatedInstitution="School"),
+                    _notification("Album", albumId=3, mediaId=4, relatedChildName="Alma"),
+                    _notification("Gallery", albumId=3, mediaIds=[4, 5], albumName="Trip"),
                     _notification("Posts", postTitle="News"),
-                    _notification(
-                        "Presence",
-                        startDate="2027-04-14T00:00:00+00:00",
-                        endDate="2027-04-16T23:59:00+00:00",
-                        responseDeadline="2027-03-10T23:59:59+00:00",
-                        isPresenceTimesRequired=True,
-                        noteToGuardians="Before Easter",
-                        relatedChildInstitutionProfileId=12,
-                        relatedChildName="Alma",
-                        vacationRegistrationResponseId=99,
-                        vacationRequestName="Easter",
-                    ),
+                    _notification("Presence", startDate="2027-04-14T00:00:00+00:00", relatedChildInstitutionProfileId=12),
                 ]
             },
         )
     )
     calendar, message, album, gallery, post, presence = notifications
-    assert isinstance(calendar, AulaCalendarEventNotification) and (calendar.event_id, calendar.title, calendar.is_all_day_event) == (7, "Trip", True)
+    assert type(calendar) is AulaCalendarEventNotification
     assert isinstance(message, AulaMessageNotification) and (message.thread_id, message.sender_name) == (5, "Teacher")
-    assert isinstance(album, AulaAlbumNotification) and (album.album_id, album.media_id) == (3, 4)
-    assert isinstance(gallery, AulaGalleryNotification) and gallery.media_ids == [4, 5]
+    assert isinstance(album, AulaAlbumNotification) and (album.album_id, album.media_id, album.related_child_name) == (3, 4, "Alma")
+    assert isinstance(gallery, AulaGalleryNotification) and (gallery.media_ids, gallery.album_name) == ([4, 5], "Trip")
     assert isinstance(post, AulaPostNotification) and post.title == "News"
-    assert isinstance(presence, AulaPresenceNotification) and (presence.related_child_name, presence.vacation_request_name) == ("Alma", "Easter")
-    assert presence.start_datetime is not None and presence.start_datetime.date() == date(2027, 4, 14)
+    assert type(presence) is AulaPresenceNotification and presence.related_child_institution_profile_id == 12
 
 
 def test_no_notifications_read_as_none() -> None:
@@ -94,15 +82,15 @@ def test_no_notifications_read_as_none() -> None:
 def test_a_notification_not_known_or_with_a_field_not_readable_is_kept_without_logging_it(caplog: pytest.LogCaptureFixture) -> None:
     notifications = [
         _notification("Vacation", messageText="Alma Example is ill"),
-        _notification("Calendar", eventId="Alma Example"),
+        _notification("Messages", threadId="Alma Example"),
         {**_notification("Posts", postTitle="News"), "notificationId": None},
     ]
     with caplog.at_level(logging.WARNING):
         parsed = AulaNotificationParser.parse_notifications(cast(Any, notifications))
     assert "Alma Example" not in caplog.text
-    unknown, calendar = parsed
+    unknown, message = parsed
     assert type(unknown) is AulaNotification and unknown.notification_area == "Vacation" and unknown.area is None
-    assert isinstance(calendar, AulaCalendarEventNotification) and calendar.event_id is None
+    assert isinstance(message, AulaMessageNotification) and message.thread_id is None
     assert "Failed to parse a notification, skipping it: ValueError" in caplog.text
 
 

@@ -780,11 +780,11 @@ class AulaProxyClient:
         if not notifications:
             raise ValueError("No notification is given")
         keys = {item.twin_key for item in notifications}
-        chosen = {
-            (item.notification_id, item.institution_profile_id): item
-            for item in [*notifications, *self._notifications]
-            if item.twin_key in keys
-        }
+        return await self._delete([item for item in [*notifications, *self._notifications] if item.twin_key in keys])
+
+    async def _delete(self, notifications: Iterable[AulaNotification]) -> List[AulaNotification]:
+        """Delete exactly `notifications` in Aula, each once, and leave them out of those last read."""
+        chosen = {(item.notification_id, item.institution_profile_id): item for item in notifications}
         body = {
             "notifications": [
                 {"notificationId": notification_id, "institutionProfileId": profile_id}
@@ -797,7 +797,7 @@ class AulaProxyClient:
 
     async def mark_album_opened(self, album_id: int, notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
         """Delete what Aula's portal deletes when the album `album_id` is opened: its notifications
-        that it was shared or had pictures added (`opened_album`), each with its twin.
+        that it was shared or had pictures added, shown either way, and no others.
 
         They are looked for among `notifications`, or those Aula last answered with.
 
@@ -805,11 +805,11 @@ class AulaProxyClient:
             The notifications deleted; none, and nothing sent, where none is found.
         """
         found = opened_album(self._notifications if notifications is None else notifications, album_id)
-        return await self.delete_notifications(found) if found else []
+        return await self._delete(found) if found else []
 
     async def mark_media_shown(self, media_ids: Iterable[int], notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
         """Delete what Aula's portal deletes when the pictures and videos `media_ids` are shown:
-        the badges of those new and of those the user is tagged in (`shown_media`), each with its twin.
+        the badges of those new and of those the user is tagged in, and no others: not their alerts.
 
         They are looked for among `notifications`, or those Aula last answered with.
 
@@ -817,14 +817,15 @@ class AulaProxyClient:
             The notifications deleted; none, and nothing sent, where none is found.
         """
         found = shown_media(self._notifications if notifications is None else notifications, media_ids)
-        return await self.delete_notifications(found) if found else []
+        return await self._delete(found) if found else []
 
     async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
         """Delete the user's badge notifications of `modules`, parts of Aula, as Aula's portal
         does when told to clear them ("Ryd notifikationer fra"); sent once, never again.
 
-        Aula deletes the badges of the areas each part counts (`MODULE_AREAS`), and they are left
-        out of the notifications last read.
+        Aula deletes the badges of the areas Aula's portal counts under each part: messages,
+        calendar, posts and file scanning under overview, gallery, documents and presence. They
+        are left out of the notifications last read.
 
         Raises:
             ValueError: No part, or one Aula's portal does not clear, is given.

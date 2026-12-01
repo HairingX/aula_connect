@@ -92,10 +92,11 @@ not send is refused with `ValueError`, before anything is sent.
   the area `Album` are about, each naming its `album_id` and `media_id`. `get_media(media_id)`
   reads one picture or video alone, None where Aula has deleted it.
 - **Notifications.** `get_notifications(children)` reads the user's notifications about the
-  children, each into the model of its kind: one for each of the 62 event types Aula's own web
-  app knows, under one for each of its 10 areas, with None for every field Aula leaves out. One
-  of a type or an area not known is read all the same, with the names Aula sent
-  (`docs/aula-notifications.md`).
+  children, each into the model of its event type, one for each of the 62 Aula's own web app
+  knows, whatever area it comes from; one of a type not known into the model of its area. A model
+  has only the fields Aula was seen to send of its kind or its web app reads of it, each None
+  where Aula leaves it out or sends a value of another kind. One of a type and an area not known
+  is read all the same, with the names Aula sent (`docs/aula-notifications.md`).
 - **Seen ("Markér som læst").** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes
   them, and the post or picture is new no more. Each is deleted with its twin, the same
@@ -107,8 +108,8 @@ not send is refused with `ValueError`, before anything is sent.
   `mark_album_opened(album_id)` deletes what opening an album in Aula's portal deletes: its
   notifications that it was shared or had pictures added; `mark_media_shown(media_ids)` what
   showing pictures and videos deletes: the badges of those new and of those a child is tagged
-  in. Each looks among the notifications last read, or those given, and deletes each with its
-  twin.
+  in, not their alerts. Each looks among the notifications last read, or those given, and
+  deletes those and no others.
 - **Closed days and opening hours.** `get_closed_days(children)` lists the days the children's
   institutions are closed, such as a holiday, by name; `get_opening_hours(children, start, end)`
   their hours day by day, a day the institution is closed among them.
