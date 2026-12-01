@@ -21,8 +21,8 @@ def test_a_child_without_a_main_group_asks_nothing_of_a_group() -> None:
 
 
 def test_the_first_items_of_a_list_are_read_one_by_one_and_nothing_of_no_list() -> None:
-    posts = then("posts.getAllPosts", {"posts": [{"id": number} for number in range(5)]}, ACCOUNT)
-    assert [params for method, params in posts if method == "posts.getById"] == [(("id", str(number)),) for number in range(ITEMS)]
+    posts = then("posts.getAllPosts", {"posts": [{"id": number, "commentCount": 1} for number in range(5)]}, ACCOUNT)
+    assert [params[1] for _, params in posts] == [("parentId", str(number)) for number in range(ITEMS)]
     assert then("posts.getAllPosts", {"posts": None}, ACCOUNT) == []
     assert then("gallery.getAlbums", None, ACCOUNT) == []
     assert then("gallery.getMedia", {"results": [{"id": 1}, "x", {"no": "id"}]}, ACCOUNT) == [("gallery.getMediaById", (("id", "1"),))]
@@ -40,9 +40,17 @@ def test_the_comments_of_a_post_are_read_only_where_it_has_some() -> None:
     posts = {"posts": [{"id": 1, "commentCount": 2}, {"id": 2, "commentCount": 0}, {"id": 3}, {"id": 4, "commentCount": "2"}, "x"]}
     asked = [params[1][1] for method, params in then("posts.getAllPosts", posts, ACCOUNT) if method == "comments.getComments"]
     assert asked == ["1"]
-    assert then("posts.getAllPosts", [{"id": 1, "commentCount": 2}], ACCOUNT) == [("posts.getById", (("id", "1"),))]
+    assert then("posts.getAllPosts", [{"id": 1, "commentCount": 2}], ACCOUNT) == []
 
 
 def test_the_inboxes_of_a_group_home_are_never_asked_of_a_guardian() -> None:
     assert "messaging.getOtpInboxesForLoggedInProfile" not in [method for method, _ in plan(ACCOUNT)]
     assert "refuses a guardian" in NO_VALUES["messaging.getOtpInboxesForLoggedInProfile"]
+
+
+def test_a_post_is_never_read_alone_as_that_may_tell_aula_it_was_read() -> None:
+    posts = then("posts.getAllPosts", {"posts": [{"id": 1, "commentCount": 2}]}, ACCOUNT)
+    assert "posts.getById" not in [method for method, _ in posts]
+    assert "posts.getById" not in FOLLOWED
+    assert "may tell Aula the post was read" in NO_VALUES["posts.getById"]
+

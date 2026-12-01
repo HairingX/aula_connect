@@ -98,16 +98,6 @@ WATCHED: tuple[Watched, ...] = (
 """The methods whose answers hold marks of what the user has seen, read twice by `read_everything`."""
 
 
-def post_read_alone(post_id: int) -> Watched:
-    """The notifications of the post `post_id`, read before and after the post is read alone by
-    posts.getById, to tell whether reading a post alone deletes them."""
-
-    def marks(response: Any) -> dict[str, Any]:
-        return {str(item.get("notificationId")): True for item in _items(_data(response)) if item.get("postId") == post_id}
-
-    return Watched("posts.getById", "notifications of the post read alone", marks, len, _gone)
-
-
 @dataclass(frozen=True)
 class ReadMark:
     """What two reads of a method a moment apart told of the marks of what the user has seen."""

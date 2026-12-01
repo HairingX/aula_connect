@@ -25,9 +25,11 @@ and never one of a kind it does not ask, whatever the case of its name.
 
 `AulaClient.read_everything` asks every listed method that only reads once, about the account's
 own children, institutions and main groups, with the values the maintained client sends, and
-then the first items of a list one by one, such as a post by its id, and a post's comments only
+then the first items of a list one by one, such as an album's pictures, and a post's comments only
 where it has some, as Aula refuses them otherwise; a method it cannot ask, as it searches for a
-text or Aula's own web app asks it only of another kind of login, it names with why.
+text or Aula's own web app asks it only of another kind of login, it names with why. It never asks
+what may tell Aula something was seen until it is known that it does not: `posts.getById`, a post
+read alone, is not asked, and named with why.
 
 Three answers hold marks of what the user has seen: `posts.getAllPosts` when the posts were last
 seen (`profileLastSeenPostDate`), `messaging.getThreads` which threads are read and to which
@@ -37,14 +39,6 @@ seen, so its server may move them when they are read. `read_everything` therefor
 three again last, five seconds after their first read at the least, and these three only; how
 many marks moved towards seen is in `responses` as `read_marks`. A mark that moves means that
 reading tells Aula something was seen.
-
-Reading a post alone, `posts.getById`, as Aula's portal does when a post is opened, is measured
-too, as it may delete the post's notifications. Where a notification names a post,
-`read_everything` reads the first such post alone right after the notifications, and the
-notifications again five seconds later at the least; how many of that post's notifications went
-is in `read_marks` as `posts.getById`. That read may itself tell Aula the post was seen. The
-catalog takes its answer rather than asking the post again, and the notifications' marks are read
-again from the read before it.
 
 A name not listed may still be one Aula has. `read` asks one where it is named as a method that
 gets, `<area>.get<What>` or `<area>.find<What>`, and is about neither messages nor secure documents.

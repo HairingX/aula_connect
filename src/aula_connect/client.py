@@ -50,11 +50,9 @@ from .api.module import (
     AulaWeeklyPlan,
     AulaChildProfile,
     AulaNotification,
-    AulaPostNotification,
     NotificationModule,
 )
 from .anomaly import Anomaly
-from .capture import Exchange
 from .api.aula_errors import AulaApiError, AulaCredentialError, MethodRefusedError, NoSickReportRouteError, SickReportFinalError
 from .catalog_read import FOLLOWED, NO_VALUES, UNKNOWN_VALUES, Account, plan, readable, then
 from .methods import Kind, alike, known
@@ -124,8 +122,6 @@ class AulaClient:
         self._tabulex_not_followed: tuple[str, ...] = NOT_FOLLOWED
         self._tabulex_secrets: set[str] = set()
         self._read_marks: list[ReadMark] = []
-        self._probed: dict[tuple[str, tuple[tuple[str, str], ...]], Any] = {}
-        self._baselines: dict[str, Exchange] = {}
 
     @property
     def api(self) -> AulaProxyClient:
@@ -251,14 +247,11 @@ class AulaClient:
         newest page are read as well, but for those Aula marks sensitive, which the client never
         reads. Then each other method of the catalog that only reads is asked once about the
         account's children, institutions and groups, and the first items of a list it answers
-        with, such as posts and albums, one by one. Right after the notifications, the first post a
-        notification names is read alone, as Aula's portal reads a post opened, and the
-        notifications again `read_marks.RECHECK_AFTER` later at the least, to tell whether reading
-        a post alone deletes its notifications: that read may tell Aula the post was seen. Last,
-        each answer that holds marks of what the user has seen - the news feed, the message
-        threads and the notifications, the latter from before the post was read alone - is asked
-        again, `read_marks.RECHECK_AFTER` after it was first at the least, to tell whether reading
-        moved a mark; `responses` holds what they told.
+        with, such as albums, one by one; nothing that may tell Aula something was seen, such as a
+        post read alone. Last, each answer that holds marks of what the user has seen - the news
+        feed, the message threads and the notifications - is asked again,
+        `read_marks.RECHECK_AFTER` after it was first at the least, to tell whether reading moved
+        a mark; `responses` holds what it told.
 
         Returns:
             What could not be read, each with its error, and each method of the catalog that only
@@ -269,8 +262,6 @@ class AulaClient:
         """
         failed: List[str] = []
         self._read_marks = []
-        self._probed = {}
-        self._baselines = {}
 
         async def read[T](what: str, call: Callable[[], Awaitable[T]]) -> T | None:
             try:
@@ -291,8 +282,7 @@ class AulaClient:
         found = await read("message threads", self.get_message_threads) or []
         for thread in [thread for thread in found if not thread.sensitive]:
             await read("messages", partial(self.get_messages, thread))
-        notifications = await read("notifications", partial(self.get_notifications, children)) or []
-        await self._probe_post_read_alone(read, children, notifications)
+        await read("notifications", partial(self.get_notifications, children))
         for institution in institutions.values():
             events = await read("calendar events", partial(self.get_calendar_events, [institution], start, end)) or []
             for event in [event for event in events if event.type != "lesson"]:
@@ -315,44 +305,13 @@ class AulaClient:
         await self._read_marks_again(read, children)
         return failed
 
-    async def _probe_post_read_alone(
-        self,
-        read: Callable[[str, Callable[[], Awaitable[Any]]], Awaitable[Any]],
-        children: List[AulaChildProfile],
-        notifications: Sequence[AulaNotification],
-    ) -> None:
-        """Read alone the first post a notification names, as Aula's portal does when a post is
-        opened, then the notifications again, at least `read_marks.RECHECK_AFTER` later, and keep
-        whether reading it deleted its notifications.
-
-        Its answer is kept for the catalog's read of the post, which is then not asked again, and
-        the notifications read before it are where the later read of the notifications' marks
-        starts from.
-        """
-        post_id = next((found.post_id for found in notifications if isinstance(found, AulaPostNotification) and found.post_id is not None), None)
-        method = "notifications.getNotificationsForActiveProfile"
-        recorder = self._proxy.recorder
-        first = next((e for e in reversed(recorder.exchanges()) if e.endpoint == method and not e.failed), None)
-        if post_id is None or first is None:
-            return
-        self._baselines[method] = first
-        params = (("id", str(post_id)),)
-        self._probed[("posts.getById", params)] = await read("posts.getById alone", partial(self._ask, "posts.getById", params))
-        await asyncio.sleep(read_marks.RECHECK_AFTER.total_seconds())
-        await read(f"{method} after posts.getById", partial(self.get_notifications, children))
-        second = next((e for e in reversed(recorder.exchanges()) if e.endpoint == method and not e.failed), None)
-        if second is not None and second is not first:
-            self._read_marks.append(compare(read_marks.post_read_alone(post_id), first.response, second.response, (second.at - first.at).total_seconds()))
-
     async def _read_marks_again(
         self, read: Callable[[str, Callable[[], Awaitable[Any]]], Awaitable[Any]], children: List[AulaChildProfile]
     ) -> None:
         """Ask again each method whose answer holds marks of what the user has seen, and keep what changed."""
         recorder = self._proxy.recorder
         for watched in WATCHED:
-            first = self._baselines.get(watched.method) or next(
-                (e for e in reversed(recorder.exchanges()) if e.endpoint == watched.method and not e.failed), None
-            )
+            first = next((e for e in reversed(recorder.exchanges()) if e.endpoint == watched.method and not e.failed), None)
             if first is None:
                 continue
             wait = (first.at + read_marks.RECHECK_AFTER - datetime.datetime.now(datetime.timezone.utc)).total_seconds()
@@ -398,10 +357,7 @@ class AulaClient:
         queue = [(method, params) for method, params in plan(account) if method not in before]
         while queue:
             method, params = queue.pop(0)
-            if (method, tuple(params)) in self._probed:
-                data = self._probed[(method, tuple(params))]
-            else:
-                data = await read(method, partial(self._ask, method, params))
+            data = await read(method, partial(self._ask, method, params))
             if data is not None:
                 queue[0:0] = then(method, data, account)
         asked = {exchange.endpoint for exchange in self._proxy.recorder.exchanges()}

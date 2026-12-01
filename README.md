@@ -83,7 +83,8 @@ not send is refused with `ValueError`, before anything is sent.
   its author, the groups it is shared with, the children Aula relates it to, and what is attached;
   and `last_seen`, which Aula moves to the moment of every read, so it tells nothing new. What is
   new to the guardian is what Aula's notifications are about, a post's naming its `post_id`.
-  `get_post(post_id)` reads one post alone, as Aula's portal does when it is opened.
+  `get_post(post_id)` reads one post alone, as Aula's portal does when it is opened; that may
+  tell Aula the post was read.
 - **Gallery ("Galleri").** `get_albums(profiles, limit=20)` reads the newest albums shared with
   the guardian and the children: each one's title, description, when and by whom it was made, and
   small pictures of it; `get_album_media(profiles, album_id, index=0, limit=60)` an album's
@@ -198,7 +199,7 @@ answers = client.responses(key)  # key: bytes kept secret, the same each time
 
 `answers` holds Aula's API version, whether reading moved Aula's marks of what was seen
 (`read_marks`: the news feed's last seen, the threads read, the notifications waiting, each read
-twice, and whether reading a post alone deleted its notifications), each request with its answer,
+twice), each request with its answer,
 and the type at each place of each kind of answer and of each kind of notification, to see where
 Aula has changed, and where the ids of one answer were seen in another, by their places only
 (`docs/aula-shapes.md`). All the answers say is replaced, but how they

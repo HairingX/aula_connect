@@ -24,6 +24,7 @@ from aula_connect.capture import Recorder
 from aula_connect.http import HttpResponse, SentRequest
 from aula_connect.methods import known
 from aula_connect.shapes import KNOWN
+from aula_connect.catalog_read import NO_VALUES
 from aula_connect.testing import SimulatedAulaApi, SimulatedAulaLogin
 
 START = datetime(2026, 12, 28, tzinfo=timezone.utc)
@@ -253,7 +254,6 @@ CATALOG = [
     "messaging.getFolders",
     "Notifications.getNotificationSettingsForActiveProfile",
     "posts.getAllPosts",
-    "posts.getById",
     "comments.getComments",
     "presence.getClosedDays",
     "presence.getGeneralOpeningHours",
@@ -274,8 +274,14 @@ CATALOG = [
     "profiles.getContactlist",
 ]
 """Every method of the catalog that only reads and is not read for a model, nor for staff, each
-asked once, the items of a list after it; the first post by its id, as each of the first three
-would be."""
+asked once, the items of a list after it; never a post by its id."""
+
+
+def test_reading_everything_never_reads_a_post_alone_as_that_may_tell_aula_it_was_read() -> None:
+    notification: dict[str, object] = {"notificationId": "PostSharedWithMe:4001:Badge", "notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": 501}
+    failed, _, _, aula = _read_everything(notifications=[notification])
+    assert "posts.getById" not in aula.requests
+    assert "posts.getById: not asked, as reading a post alone may tell Aula the post was read, and it is not asked until it is known that it does not" in failed
 
 
 def test_reading_everything_asks_every_method_that_only_reads_with_the_account_s_own_ids() -> None:
@@ -285,7 +291,7 @@ def test_reading_everything_asks_every_method_that_only_reads_with_the_account_s
     assert "parent=profile" in posts
     assert f"institutionProfileIds%5B%5D={aula.child['id']}" in posts
     assert f"institutionProfileIds%5B%5D={aula.institution['id']}" in posts
-    assert "id=501" in urls["posts.getById"]
+    assert "posts.getById" not in urls
     assert "albumId=701" in urls["gallery.getMedia"] and "id=801" in urls["gallery.getMediaById"]
     assert "groupId=1" in urls["groups.getGroupById"]
 
@@ -296,13 +302,13 @@ def test_reading_everything_says_what_aula_answered_a_method_of_the_catalog_with
 
     failed, _, _, _ = _read_everything(answers={"posts.getAllPosts": gone})
     assert "posts.getAllPosts: Aula answered code 40: Bad parameters" in failed
-    assert "posts.getById: not asked, as there was nothing to ask it about" in failed
+    assert "comments.getComments: not asked, as there was nothing to ask it about" in failed
 
 
 def test_the_made_up_answers_have_every_shape_aula_was_seen_to_send_and_no_other() -> None:
     _, _, client, _ = _read_everything()
     asked = {f"{exchange.method} {exchange.endpoint}" for exchange in client.api.recorder.exchanges()}
-    assert set(KNOWN) <= asked
+    assert {request for request in KNOWN if request.split(" ", 1)[1] not in NO_VALUES} <= asked
     assert [anomaly.detail for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_SHAPE] == []
 
 

@@ -47,6 +47,7 @@ NO_VALUES = {
     "search.findRecipients": "it searches for a text",
     "groups.getMemberships": "it names the other members of a group, read in short already",
     "messaging.getOtpInboxesForLoggedInProfile": "Aula's own web app asks it only of a group home's login, and refuses a guardian",
+    "posts.getById": "reading a post alone may tell Aula the post was read, and it is not asked until it is known that it does not",
 }
 """Why a method that only reads is not asked, by its name."""
 
@@ -55,7 +56,6 @@ UNKNOWN_VALUES = "it is asked about an item, or with values, the account's reads
 
 FOLLOWED = frozenset(
     {
-        "posts.getById",
         "comments.getComments",
         "gallery.getMedia",
         "gallery.getMediaById",
@@ -154,16 +154,9 @@ def then(method: str, data: Any, account: Account) -> list[tuple[str, Params]]:
             # Aula refuses the comments of a post that has none, as for one that allows none.
             commented = _commented(data)
             return [
-                asked
+                ("comments.getComments", (("parentType", "Post"), ("parentId", post), ("startIndex", "0"), ("limit", str(LIMIT))))
                 for post in _ids(data, "posts")
-                for asked in (
-                    ("posts.getById", (("id", post),)),
-                    *(
-                        [("comments.getComments", (("parentType", "Post"), ("parentId", post), ("startIndex", "0"), ("limit", str(LIMIT))))]
-                        if post in commented
-                        else []
-                    ),
-                )
+                if post in commented
             ]
         case "gallery.getAlbums":
             return [

@@ -28,7 +28,7 @@ def test_a_type_aula_does_not_send_and_a_key_it_leaves_out_are_found() -> None:
 def test_the_simulated_aula_answers_in_the_types_the_library_declares() -> None:
     _, _, client, _ = _read_everything()
     checked = {exchange.endpoint for exchange in client.api.recorder.exchanges() if exchange.endpoint in RESPONSE_TYPES}
-    assert checked == set(RESPONSE_TYPES)
+    assert checked == set(RESPONSE_TYPES) - {"posts.getById"}
     for exchange in client.api.recorder.exchanges():
         if exchange.endpoint in RESPONSE_TYPES:
             assert mismatches(RESPONSE_TYPES[exchange.endpoint], exchange.response) == [], exchange.endpoint
