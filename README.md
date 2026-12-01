@@ -89,6 +89,11 @@ not send is refused with `ValueError`, before anything is sent.
   pictures and videos, the newest first, each with a picture of it at two sizes, its file, the
   children tagged in it - by id, and every child tagged by name in `tagged` - and who put it there, with their role. Aula's links to them expire. What is new is what Aula's notifications of
   the area `Album` are about, each naming its `album_id` and `media_id`.
+- **Notifications.** `get_notifications(children)` reads the user's notifications about the
+  children, each into the model of its kind: one for each of the 62 event types Aula's own web
+  app knows, under one for each of its 10 areas, with None for every field Aula leaves out. One
+  of a type or an area not known is read all the same, with the names Aula sent
+  (`docs/aula-notifications.md`).
 - **Seen ("Markér som læst").** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes
   them, and the post or picture is new no more.

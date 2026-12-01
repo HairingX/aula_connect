@@ -17,6 +17,7 @@ from aula_connect.api.models.aula_notification_models import (
     AulaCalendarEventNotification,
     AulaGalleryNotification,
     AulaMessageNotification,
+    AulaNotification,
     AulaPostNotification,
     AulaPresenceNotification,
 )
@@ -72,7 +73,7 @@ def test_each_area_of_notification_is_read_into_its_own_model() -> None:
     assert isinstance(gallery, AulaGalleryNotification) and gallery.media_ids == [4, 5]
     assert isinstance(post, AulaPostNotification) and post.title == "News"
     assert isinstance(presence, AulaPresenceNotification) and (presence.related_child_name, presence.vacation_request_name) == ("Alma", "Easter")
-    assert presence.start_datetime.date() == date(2027, 4, 14)
+    assert presence.start_datetime is not None and presence.start_datetime.date() == date(2027, 4, 14)
 
 
 def test_no_notifications_read_as_none() -> None:
@@ -90,17 +91,18 @@ def test_no_notifications_read_as_none() -> None:
         assert parse(None) is None
 
 
-def test_a_notification_not_known_or_not_readable_is_left_out_without_logging_it(caplog: pytest.LogCaptureFixture) -> None:
+def test_a_notification_not_known_or_with_a_field_not_readable_is_kept_without_logging_it(caplog: pytest.LogCaptureFixture) -> None:
     notifications = [
         _notification("Vacation", messageText="Alma Example is ill"),
         _notification("Calendar", eventId="Alma Example"),
-        _notification("Posts", postTitle="News"),
+        {**_notification("Posts", postTitle="News"), "notificationId": None},
     ]
     with caplog.at_level(logging.WARNING):
         parsed = AulaNotificationParser.parse_notifications(cast(Any, notifications))
     assert "Alma Example" not in caplog.text
-    assert [type(notification) for notification in parsed] == [AulaPostNotification]
-    assert "'Vacation' (Event) is unknown" in caplog.text
+    unknown, calendar = parsed
+    assert type(unknown) is AulaNotification and unknown.notification_area == "Vacation" and unknown.area is None
+    assert isinstance(calendar, AulaCalendarEventNotification) and calendar.event_id is None
     assert "Failed to parse a notification, skipping it: ValueError" in caplog.text
 
 

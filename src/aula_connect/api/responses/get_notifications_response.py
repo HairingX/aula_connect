@@ -5,19 +5,19 @@ from typing import NotRequired, TypedDict, List
 from .common_data import AulaStatusData
 
 class AulaNotificationData(TypedDict):
-    """A notification, with the fields of every area."""
-    expires: str
-    institutionCode: str
-    institutionProfileId: int
-    notificationArea: str
-    notificationEventType: str
+    """A notification, with the fields every kind has and some of the kinds'."""
+    expires: NotRequired[str|None]
+    institutionCode: NotRequired[str|None]
+    institutionProfileId: NotRequired[int|None]
+    notificationArea: NotRequired[str|None]
+    notificationEventType: NotRequired[str|None]
     notificationId: str
-    notificationType: str
-    triggered: str
+    notificationType: NotRequired[str|None]
+    triggered: NotRequired[str|None]
     albumId: NotRequired[int|None]
     endTime: NotRequired[str|None]
     eventId: NotRequired[int|None]
-    folderId: NotRequired[int|None]  # best guess for issue #10; verify against real payload
+    folderId: NotRequired[int|None]
     isAllDayEvent: NotRequired[bool|None]
     mediaId: NotRequired[int|None]
     mediaIds: NotRequired[List[int]|None]
