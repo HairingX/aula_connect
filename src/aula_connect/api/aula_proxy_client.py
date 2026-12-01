@@ -60,6 +60,8 @@ from .models.module import (
     AulaAlbum,
     AulaAlbumMedia,
     AulaGalleryParser,
+    AulaMedia,
+    AulaPost,
     AulaPostParser,
     AulaPosts,
     AulaVacation,
@@ -940,6 +942,14 @@ class AulaProxyClient:
         )
         query = f"&parent=profile&index=0&limit={limit}" + "".join(f"&institutionProfileIds[]={i}" for i in ids)
         return await self._get("posts.getAllPosts", "posts", query, AulaPostParser.parse_posts_response, AulaPosts([], None, False))
+
+    async def get_post(self, post_id: int) -> AulaPost | None:
+        """The post `post_id` alone, as Aula's portal reads one opened; None where Aula answered with none."""
+        return await self._get("posts.getById", "post", f"&id={post_id}", AulaPostParser.parse_post_response, None)
+
+    async def get_media(self, media_id: int) -> AulaMedia | None:
+        """The picture or video `media_id` alone; None where Aula answered with none, or has deleted it."""
+        return await self._get("gallery.getMediaById", "picture", f"&id={media_id}", AulaGalleryParser.parse_media_by_id_response, None)
 
     @staticmethod
     def _gallery_profiles(profiles: List[AulaProfile]) -> str:

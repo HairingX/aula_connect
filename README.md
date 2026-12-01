@@ -83,12 +83,14 @@ not send is refused with `ValueError`, before anything is sent.
   its author, the groups it is shared with, the children Aula relates it to, and what is attached;
   and `last_seen`, which Aula moves to the moment of every read, so it tells nothing new. What is
   new to the guardian is what Aula's notifications are about, a post's naming its `post_id`.
+  `get_post(post_id)` reads one post alone, as Aula's portal does when it is opened.
 - **Gallery ("Galleri").** `get_albums(profiles, limit=20)` reads the newest albums shared with
   the guardian and the children: each one's title, description, when and by whom it was made, and
   small pictures of it; `get_album_media(profiles, album_id, index=0, limit=60)` an album's
   pictures and videos, the newest first, each with a picture of it at two sizes, its file, the
   children tagged in it - by id, and every child tagged by name in `tagged` - and who put it there, with their role. Aula's links to them expire. What is new is what Aula's notifications of
-  the area `Album` are about, each naming its `album_id` and `media_id`.
+  the area `Album` are about, each naming its `album_id` and `media_id`. `get_media(media_id)`
+  reads one picture or video alone, None where Aula has deleted it.
 - **Notifications.** `get_notifications(children)` reads the user's notifications about the
   children, each into the model of its kind: one for each of the 62 event types Aula's own web
   app knows, under one for each of its 10 areas, with None for every field Aula leaves out. One

@@ -11,6 +11,7 @@ from aula_connect.api.responses import (
     get_birthday_events_for_institutions,
     get_daily_overview_response,
     get_events_by_profile_ids_and_resource_ids,
+    get_gallery_response,
     get_message_threads_response,
     get_messages_for_thread_response,
     get_notifications_response,
@@ -32,6 +33,7 @@ RESPONSE_TYPES: dict[str, Any] = {
     "calendar.getBirthdayEventsForInstitutions": get_birthday_events_for_institutions.AulaGetBirthdayEventsForInstitutionsResponse,
     "posts.getAllPosts": get_all_posts_response.AulaGetAllPostsResponse,
     "posts.getById": get_all_posts_response.AulaGetPostByIdResponse,
+    "gallery.getMediaById": get_gallery_response.AulaGetMediaByIdResponse,
     "presence.getClosedDays": get_opening_hours_response.AulaGetClosedDaysResponse,
     "presence.getOpeningHoursByInstitutionCodes": get_opening_hours_response.AulaGetOpeningHoursResponse,
 }

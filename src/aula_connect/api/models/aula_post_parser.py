@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, List
 
-from ..responses.get_all_posts_response import AulaGetAllPostsResponse, AulaPostAttachmentData, AulaPostData
+from ..responses.get_all_posts_response import AulaGetAllPostsResponse, AulaGetPostByIdResponse, AulaPostAttachmentData, AulaPostData
 from ..responses.get_opening_hours_response import AulaGetClosedDaysResponse, AulaGetOpeningHoursResponse
 from .aula_parser import AulaParser
 from .aula_post_models import AulaClosedDay, AulaOpeningDay, AulaPost, AulaPostAttachment, AulaPosts
@@ -22,6 +22,12 @@ class AulaPostParser(AulaParser):
             last_seen=parse._parse_nullable_datetime(page.get("profileLastSeenPostDate") or None, fix_timezone=False),
             has_more=parse._parse_bool(page.get("hasMorePosts")),
         )
+
+    @staticmethod
+    def parse_post_response(data: AulaGetPostByIdResponse) -> AulaPost | None:
+        """The post in Aula's answer to posts.getById; None where it holds none."""
+        post = data.get("data")
+        return AulaPostParser.parse_post(post) if post else None
 
     @staticmethod
     def parse_post(post: AulaPostData) -> AulaPost:

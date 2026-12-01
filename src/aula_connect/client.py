@@ -29,6 +29,8 @@ from .api.module import (
     AulaAlbumMedia,
     AulaContact,
     AulaGroup,
+    AulaMedia,
+    AulaPost,
     AulaPosts,
     AulaVacation,
     AulaVacationDay,
@@ -623,6 +625,16 @@ class AulaClient:
         """The newest posts of the news feed, `limit` of them, and when the guardian last saw them."""
         await self._ensure_valid_token()
         return await self._proxy.get_posts(profiles, limit)
+
+    async def get_post(self, post_id: int) -> AulaPost | None:
+        """The post `post_id` alone; None where Aula answered with none."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_post(post_id)
+
+    async def get_media(self, media_id: int) -> AulaMedia | None:
+        """The picture or video `media_id` alone; None where Aula answered with none, or has deleted it."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_media(media_id)
 
     async def get_albums(self, profiles: List[AulaProfile], limit: int = 20) -> List[AulaAlbum]:
         """The newest albums of the gallery shared with the guardian and the children, `limit` of them."""

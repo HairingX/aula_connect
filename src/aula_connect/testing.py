@@ -542,7 +542,6 @@ class SimulatedAulaApi:
                 ],
                 "totalSize": 1,
             },
-            "gallery.getMediaById": {"id": 801},
             "groups.getGroupById": {},
             "presence.getPresenceTemplates": {},
             "Notifications.getNotificationSettingsForActiveProfile": {},
@@ -729,6 +728,12 @@ class SimulatedAulaApi:
                 post_id = request.query.get("id", "")
                 post = next((post for post in self.posts if str(post.get("id")) == post_id), None)
                 return self._ok(post) if post is not None else self._refused()
+            case "gallery.getMediaById":
+                media_id = request.query.get("id", "")
+                page = cast(dict[str, object], self.catalog.get("gallery.getMedia") or {})
+                listed = cast(list[dict[str, object]], page.get("results") or [])
+                media = next((media for media in listed if str(media.get("id")) == media_id), None)
+                return self._ok(media) if media is not None else self._refused()
             case "groups.getGroupsByContext":
                 children = request.query.getall("childInstitutionProfileIds[]", [])
                 codes = request.query.getall("institutionCodes[]", [])

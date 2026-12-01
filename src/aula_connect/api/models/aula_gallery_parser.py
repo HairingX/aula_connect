@@ -2,7 +2,7 @@
 
 from typing import List
 
-from ..responses.get_gallery_response import AulaAlbumData, AulaGetAlbumsResponse, AulaGetMediaResponse, AulaMediaData
+from ..responses.get_gallery_response import AulaAlbumData, AulaGetAlbumsResponse, AulaGetMediaByIdResponse, AulaGetMediaResponse, AulaMediaData
 from .aula_gallery_models import AulaAlbum, AulaAlbumMedia, AulaMedia
 from .aula_parser import AulaParser
 
@@ -41,6 +41,13 @@ class AulaGalleryParser(AulaParser):
             media=[parse.parse_media(item) for item in media],
             total=parse._parse_int(page.get("totalSize") or page.get("mediaCount") or len(media)),
         )
+
+    @staticmethod
+    def parse_media_by_id_response(data: AulaGetMediaByIdResponse) -> AulaMedia | None:
+        """The picture or video in Aula's answer to gallery.getMediaById; None where it holds
+        none, or one Aula has deleted."""
+        media = data.get("data")
+        return AulaGalleryParser.parse_media(media) if media and not media.get("isDeleted") else None
 
     @staticmethod
     def parse_media(media: AulaMediaData) -> AulaMedia:

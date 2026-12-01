@@ -1,6 +1,7 @@
 """The news feed's posts, and the days and hours the institutions are open."""
 
 from datetime import date, datetime, time, timezone
+from typing import cast
 
 import pytest
 
@@ -9,6 +10,7 @@ from aula_connect.api.models.aula_notification_parser import AulaNotificationPar
 from aula_connect.api.responses.get_notifications_response import AulaNotificationData
 from aula_connect.api.models.aula_post_parser import AulaPostParser
 from aula_connect.api.responses.common_data import AulaStatusData
+from aula_connect.api.responses.get_all_posts_response import AulaGetPostByIdResponse, AulaPostData
 from aula_connect.api.responses.get_opening_hours_response import AulaGetClosedDaysResponse, AulaGetOpeningHoursResponse
 from aula_connect.api.module import AulaClosedDay, AulaOpeningDay, AulaPost, AulaPosts, AulaProxyClient
 from aula_connect.testing import SimulatedAulaApi
@@ -132,3 +134,15 @@ def test_seen_notifications_are_deleted_in_aula_by_their_ids_and_the_guardian_s_
     left, requests = _client_run(act)
     assert left == ["NewMedia:9"]
     assert requests.count("Notifications.deleteNotifications") == 1
+
+
+def test_a_post_is_read_alone_by_its_id_and_an_answer_without_one_is_none() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[AulaPost | None, str]:
+        await client.login()
+        return await client.get_post(501), client.api.recorder.exchanges()[-1].url
+
+    post, url = _client_run(act)
+    assert post is not None and (post.id, post.title, post.children) == (501, "Juleklip fredag", [11])
+    assert "method=posts.getById" in url and "id=501" in url
+    empty: AulaGetPostByIdResponse = {"data": cast(AulaPostData, {}), "status": {"code": 0, "message": "OK"}, "version": 25}
+    assert AulaPostParser.parse_post_response(empty) is None

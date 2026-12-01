@@ -86,3 +86,16 @@ def test_an_album_without_its_fields_is_read_with_none_and_nothing() -> None:
         AulaAlbum(3, "", "", None, None, [])
     ]
     assert AulaGalleryParser.parse_media_response({"data": {}, "status": STATUS, "version": 25}) == AulaAlbumMedia(None, [], 0)
+
+
+def test_a_picture_is_read_alone_by_its_id_and_one_deleted_or_not_given_is_none() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[AulaMedia | None, str]:
+        await client.login()
+        return await client.get_media(801), client.api.recorder.exchanges()[-1].url
+
+    media, url = _client_run(act)
+    assert media is not None and (media.id, media.large_url, media.children) == (801, "https://media.example/801/l.jpg", [11, 12, 13])
+    assert "method=gallery.getMediaById" in url and "id=801" in url
+    deleted = AulaGalleryParser.parse_media_by_id_response({"data": {"id": 801, "isDeleted": True}, "status": STATUS, "version": 25})
+    none = AulaGalleryParser.parse_media_by_id_response({"data": None, "status": STATUS, "version": 25})
+    assert deleted is None and none is None

@@ -1,4 +1,4 @@
-"""Aula's answers to gallery.getAlbums and gallery.getMedia, as far as they are read."""
+"""Aula's answers to gallery.getAlbums, gallery.getMedia and gallery.getMediaById, as far as they are read."""
 
 from typing import List, NotRequired, TypedDict
 
@@ -62,5 +62,12 @@ class AulaGetAlbumsResponse(TypedDict):
 class AulaGetMediaResponse(TypedDict):
     """The answer to gallery.getMedia."""
     data: AulaAlbumMediaData
+    status: AulaStatusData
+    version: int
+
+
+class AulaGetMediaByIdResponse(TypedDict):
+    """The answer to gallery.getMediaById."""
+    data: AulaMediaData | None
     status: AulaStatusData
     version: int
