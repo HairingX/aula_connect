@@ -42,6 +42,7 @@ MIN_ID_LENGTH = 4
 count or a status equal by chance."""
 
 _NAME = re.compile(r"[A-Za-z_]{1,40}")
+_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _NUMBER = re.compile(rf"\d{{{MIN_ID_LENGTH},}}")
 
 
@@ -133,14 +134,16 @@ def ids(request: str, answer: Any) -> dict[str, set[str]]:
 
     An id is a number or a text under a key of an id - "id", or one ending in "Id" or "Ids" - at
     least MIN_ID_LENGTH characters long. A notification's are placed under its kind, such as
-    "notification Album/NewMedia albumId".
+    "notification Album/NewMedia albumId". A key that is no name, such as a child's id an object
+    is keyed by, is placed as "<key>".
     """
     found: dict[str, set[str]] = {}
 
     def walk(item: Any, at: str, label: str) -> None:
         if isinstance(item, dict):
             for key, inner in cast(dict[str, Any], item).items():
-                path = f"{at}.{key}" if at else key
+                name = key if _KEY.fullmatch(key) else "<key>"
+                path = f"{at}.{name}" if at else name
                 values = cast(list[Any], inner) if isinstance(inner, list) else [inner]
                 if _is_id(key):
                     for value in values:

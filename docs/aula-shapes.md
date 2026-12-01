@@ -35,12 +35,13 @@ places in answers to other requests where an object's own id (`id`) was seen wit
 such as `notification Calendar/InvitedToEventResponseRequired eventId` and
 `POST calendar.getEventsByProfileIdsAndResourceIds data[].id`. An id is a number or a text under a
 key `id`, or one ending in `Id` or `Ids`, of four characters at the least, as a shorter one could
-be equal by chance. A notification's places are named by its kind. It holds the places only, never
-a value: the values are compared where they are, in the answers the client keeps, or in
-diagnostics, where who someone is is replaced the same way each time, so that what belongs
-together still does.
+be equal by chance. A notification's places are named by its kind, and a key that is no name,
+such as a child's id an object is keyed by, is placed as `<key>`. It holds the places only, never
+a value: the values are compared in the answers with who someone is replaced the same way each
+time, as diagnostics and `responses` hold them, so that what belongs together still does.
 
 Both are added to with `python scripts/update_shapes.py <diagnostics>.json...`, as the shapes
 are, and both only grow. A request that names a number of four digits or more, such as a widget's
 path with a child's id, is left out of all three files. `AulaClient.responses` lists the kinds
-(`notification_shapes`) and the relations (`relations`) of the answers the client keeps.
+(`notification_shapes`) and the relations (`relations`) of the answers it lists, with who someone
+is replaced.

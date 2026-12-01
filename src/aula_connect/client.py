@@ -463,7 +463,11 @@ class AulaClient:
             found = kinds.setdefault(f"{exchange['method']} {exchange['endpoint']}", {})
             for at, types in shapes(exchange["response"]).items():
                 found.setdefault(at, set()).update(types)
-        answered = [(f"{exchange.method} {exchange.endpoint}", exchange.response) for exchange in self._proxy.recorder.exchanges() if not exchange.failed]
+        answered = [
+            (f"{exchange['method']} {exchange['endpoint']}", exchange["response"])
+            for exchange in exchanges
+            if exchange["error"] is None and exchange["status"] < 400
+        ]
         return {
             "aula_api_version": self._proxy.api_version,
             "read_marks": [mark.as_dict() for mark in self._read_marks],
@@ -700,25 +704,38 @@ class AulaClient:
         await self._proxy.add_vacation(children, start, end, comment)
 
     async def delete_notifications(self, notifications: Sequence[AulaNotification]) -> List[AulaNotification]:
-        """Tell Aula the user has seen what `notifications` are about, each with its twin; see
-        `AulaProxyClient.delete_notifications`."""
+        """Tell Aula the user has seen what `notifications` are about: Aula deletes each, with its
+        twin, the same notification shown the other way, found among them and those last read by
+        the first two ':'-separated parts of its id; the notifications deleted, each once.
+
+        Raises:
+            ValueError: No notification is given.
+        """
         await self._ensure_valid_token()
         return await self._proxy.delete_notifications(notifications)
 
     async def mark_album_opened(self, album_id: int, notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
-        """Delete the notifications Aula's portal deletes when an album is opened; see
-        `AulaProxyClient.mark_album_opened`."""
+        """Delete the notifications Aula's portal deletes when the album `album_id` is opened: those
+        that it was shared or had pictures added, looked for among `notifications`, or those last
+        read; the notifications deleted, none and nothing sent where none is found."""
         await self._ensure_valid_token()
         return await self._proxy.mark_album_opened(album_id, notifications)
 
     async def mark_media_shown(self, media_ids: Iterable[int], notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
-        """Delete the badges Aula's portal deletes when pictures are shown; see
-        `AulaProxyClient.mark_media_shown`."""
+        """Delete the notifications Aula's portal deletes when the pictures and videos `media_ids`
+        are shown: the badges of those new and of those the user is tagged in, not their alerts,
+        looked for among `notifications`, or those last read; the notifications deleted, none and
+        nothing sent where none is found."""
         await self._ensure_valid_token()
         return await self._proxy.mark_media_shown(media_ids, notifications)
 
     async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
-        """Delete the user's badge notifications of parts of Aula; see `AulaProxyClient.clear_notifications`."""
+        """Delete the user's badge notifications of `modules`, parts of Aula, as Aula's portal's
+        "Ryd notifikationer fra" does; sent once, never again.
+
+        Raises:
+            ValueError: No part, or one Aula's portal does not clear, is given.
+        """
         await self._ensure_valid_token()
         await self._proxy.clear_notifications(modules)
 

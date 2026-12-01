@@ -189,7 +189,7 @@ def test_the_known_kinds_of_notifications_name_areas_event_types_fields_and_type
         assert set(types) <= {"object", "list", "str", "int", "float", "bool", "null"}, (at, types)
 
 
-PLACE = re.compile(r"(?:(?:GET|POST) [A-Za-z/.]+|notification [A-Za-z_]+/[A-Za-z_]+) [A-Za-z_.\[\]]+")
+PLACE = re.compile(r"(?:(?:GET|POST) [A-Za-z/.]+|notification [A-Za-z_]+/[A-Za-z_]+) [A-Za-z_.<>\[\]]+")
 
 
 @pytest.mark.parametrize("place", sorted(RELATIONS))
@@ -209,3 +209,20 @@ def test_the_responses_tell_the_shape_of_each_kind_of_notification_and_where_ids
     assert sorted(responses["notification_shapes"]) == ["Posts/PostSharedWithMe"]
     assert responses["notification_shapes"]["Posts/PostSharedWithMe"]["postId"] == ["int"]
     assert responses["relations"]["GET messaging.getMessagesForThread data.id"] == ["GET messaging.getThreads data.threads[].id"]
+
+
+def test_the_kinds_and_relations_the_responses_tell_are_of_the_answers_with_who_someone_is_replaced() -> None:
+    note: dict[str, object] = {
+        "notificationId": "PostSharedWithMe:4001:Badge",
+        "notificationArea": "Posts",
+        "notificationEventType": "PostSharedWithMe",
+        "7654321": {"id": 7654321},
+        "byChild": {"7654321": {"postId": 7654321}},
+    }
+    _, responses, _, _ = _read_everything(notifications=[note])
+    told = json.dumps([responses["notification_shapes"], responses["relations"]])
+    assert "7654321" not in told and "Posts/PostSharedWithMe" in told
+
+
+def test_a_key_that_is_no_name_is_placed_as_such_never_by_itself() -> None:
+    assert ids("GET x.getY", {"data": {"7654321": {"id": 12345}}}) == {"GET x.getY data.<key>.id": {"12345"}}
