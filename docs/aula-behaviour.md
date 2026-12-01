@@ -1,0 +1,56 @@
+# What Aula was found to do
+
+What Aula does that its answers alone do not tell, each finding with its date, its source and
+whether it is proven. The sources are a guardian's diagnostics (pseudonymised answers that never
+leave the machine they were taken on) and the scripts of Aula's own web app, which
+`www.aula.dk/portal/` serves without a login. No value from an answer is written here.
+
+Read this before assuming anything about how Aula behaves, and add every new finding to it.
+
+## Reading
+
+| Finding | Date | Source | Status |
+| --- | --- | --- | --- |
+| Reading `posts.getAllPosts` moves `profileLastSeenPostDate` to the moment it is read. The notifications of the posts stay, and the posts stay unread in Aula's app. | 2026-11-27, 2026-12-01 (twice) | diagnostics, `read_marks` | proven (three measurements) |
+| Reading the threads (`messaging.getThreads`) or the notifications (`notifications.getNotificationsForActiveProfile`) changes no mark of what was seen. | 2026-11-27, 2026-12-01 | diagnostics, `read_marks` | proven |
+| Whether reading one post alone (`posts.getById`) deletes its notifications is not known; nothing that reads everything asks it until it is. | 2026-12-01 | – | open |
+| An album's pictures are asked with the children's institution profile ids alone in `filterInstProfileIds`. | 2026-12-01 | web app, `getFilterInstProfileIds` | proven |
+
+## Threads
+
+| Finding | Date | Source | Status |
+| --- | --- | --- | --- |
+| A thread has its own read mark (`read`, `lastReadMessageId`). "Markér som ulæst" sets it with `messaging.updateSubscriptionStatus`, after which the web app reads the notifications again. | 2026-12-01 | web app | proven |
+| Marking a thread unread makes Aula add a `NewMessagePrivateInbox` notification for it, though no message came. | 2026-12-01 | diagnostics, before and after | proven |
+| A notification of a message carries the message's text (`messageText`) and its sender's name. | 2026-11-27 | diagnostics | proven |
+
+## Pictures
+
+| Finding | Date | Source | Status |
+| --- | --- | --- | --- |
+| A new album gives one `Gallery` / `MediaAddedToAlbum` notification with an empty `mediaIds`. When pictures are added, the same notification (same id) gets a new `triggered`, still with an empty `mediaIds`, and each picture gets its own `Album` / `NewMedia` notification with its `mediaId`. | 2026-12-01 | diagnostics, three in a row | proven for one album of 20 pictures |
+| Opening an album in Aula's app deletes its `AlbumShared` and `MediaAddedToAlbum` notifications; showing its pictures deletes the Badge `NewMedia` and `TaggedInMedia` notifications of the pictures loaded, page by page, newest first (12 of 20 at the first opening). | 2026-12-01 | web app (`removeGalleryNotification`, `clearNewMediaIndicators`); diagnostics before and after | proven |
+| An album's pictures may be missing from `gallery.getMedia` in the first minutes after the album is created, while the album list already shows it. | 2026-12-01 | diagnostics | seen once, cause not proven |
+
+## Notifications
+
+| Finding | Date | Source | Status |
+| --- | --- | --- | --- |
+| Aula's web app knows 62 notification event types in 10 areas, as `docs/aula-notifications.md` lists. | 2026-12-01 | web app | proven |
+| The web app deletes a notification together with the other notification sharing the first two `:`-parts of its id, the same item as Badge and Alert. | 2026-12-01 | web app, `deleteSelectedNotifications` | proven |
+| "Ryd notifikationer fra" clears per module with `notifications.deleteBadgeNotificationByModule`: `messages`, `calendar`, `overview` (the Posts and FileScanning areas), `gallery` (the Gallery area alone), `documents` and `presence`, after the warning "Du er ved at ryde ALLE notifikationer for de valgte områder." | 2026-12-01 | web app | proven |
+| Only Badge notifications have been seen; no Alert. | 2026-11-27 to 2026-12-01 | diagnostics | seen |
+| `relatedChildInstitutionProfileId` and `relatedChildName` have been empty in every notification seen. | 2026-11-27 to 2026-12-01 | diagnostics | seen |
+
+## Calendar
+
+| Finding | Date | Source | Status |
+| --- | --- | --- | --- |
+| An event read with `calendar.getEventById` lists its invitees (`invitees[].instProfile`, with the role `child` or `guardian`); a parental meeting listed the guardian's child among them, with `timeSlot.childRequired`. So the event tells which child it concerns where its notification does not. | 2026-12-01 | diagnostics | proven for one parental meeting |
+
+## Logging in
+
+| Finding | Date | Source | Status |
+| --- | --- | --- | --- |
+| The login check detects a new version of Aula's API (an answer of 410), a login that has expired (an answer of 403), and keeps the session the widgets log in with alive. | 2026-11-30 | git history | proven |
+| When Aula itself checks a child out at night is not known. | – | – | open |

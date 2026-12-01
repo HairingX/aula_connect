@@ -21,6 +21,8 @@ newsletters into typed models. The Home Assistant integration `ha_aula_connect` 
   https://www.aula.dk/portal/, is the last word on a method's name, verb and parameters:
   `python scripts/aula_web_methods.py` compares the catalog with it.
 - The code is GPL-3.0-or-later, as the Aula integration it comes from.
+- What Aula was found to do, and how it is known, is in `docs/aula-behaviour.md`: read it before
+  assuming anything about Aula, and add every new finding to it, with its date and source.
 
 <!-- BEGIN HairingX/workflows: shared; edit it there -->
 ## Shared by every library
