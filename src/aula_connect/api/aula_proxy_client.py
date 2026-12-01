@@ -25,7 +25,7 @@ from .models.aula_notification_models import NotificationArea
 from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedError
 from .models.aula_parser import now
 from .models.module import (
-    AULA_NOTIFICATION_TYPES,
+    AulaNotification,
     AulaGroup,
     AulaBirthdayEvent,
     AulaBirthdayParser,
@@ -270,6 +270,7 @@ class AulaProxyClient:
         # each fetch the same token, or each reset the session under the others.
         self._token_refresh_lock = asyncio.Lock()
         self._children_without_presence: set[int] = set()
+        self._notifications: List[AulaNotification] = []
 
     def _note(self, kind: AnomalyKind, detail: str) -> None:
         self._anomalies[(kind, detail)] = datetime.now(timezone.utc)
@@ -688,8 +689,8 @@ class AulaProxyClient:
         _LOGGER.debug("Fetched messages: %s", len(messages))
         return messages
 
-    async def get_notifications(self, profiles: List[AulaChildProfile]) -> List[AULA_NOTIFICATION_TYPES]:
-        """The user's notifications about the children."""
+    async def get_notifications(self, profiles: List[AulaChildProfile]) -> List[AulaNotification]:
+        """The user's notifications about the children, each read into the model of its kind."""
         if len(profiles) == 0: return []
         child_ids_as_str_list = list(set(str(child.id) for child in profiles))
         institution_profile_codes = list(set(child.institution_code for child in profiles))
@@ -699,6 +700,7 @@ class AulaProxyClient:
         data = await self._read(api_method, "notifications", lambda: self._session.get(requesturl, headers=headers))
         if data is None: return []
         notifications = self._parse("notifications", AulaNotificationParser.parse_notification_response, data)
+        self._notifications = list(notifications)
         known = {str(area) for area in NotificationArea}
         for item in cast(list[dict[str, Any]], data.get("data") or []):
             area = item.get("notificationArea")
@@ -754,22 +756,47 @@ class AulaProxyClient:
             return None
         return cast(Dict[str, Any], answer).get("data") if isinstance(answer, dict) else None
 
-    async def delete_notifications(self, notifications: Sequence[AULA_NOTIFICATION_TYPES]) -> None:
+    @property
+    def notifications(self) -> List[AulaNotification]:
+        """The notifications Aula last answered with, but those deleted since."""
+        return list(self._notifications)
+
+    async def delete_notifications(self, notifications: Sequence[AulaNotification]) -> List[AulaNotification]:
         """Tell Aula the user has seen what `notifications` are about, as Aula's portal does when
         a post or a picture is shown: Aula deletes them, and what they were about is no longer new.
+
+        Each is deleted with its twin, the same notification shown the other way, found among
+        `notifications` and those Aula last answered with by the first two ':'-separated parts of
+        its id, as Aula's portal finds it.
+
+        Returns:
+            The notifications deleted, each once.
 
         Raises:
             ValueError: No notification is given.
         """
         if not notifications:
             raise ValueError("No notification is given")
+        keys = {item.twin_key for item in notifications}
+        chosen = {
+            (item.notification_id, item.institution_profile_id): item
+            for item in [*notifications, *self._notifications]
+            if item.twin_key in keys
+        }
         body = {
             "notifications": [
-                {"notificationId": item.notification_id, "institutionProfileId": item.institution_profile_id}
-                for item in notifications
+                {"notificationId": notification_id, "institutionProfileId": profile_id}
+                for notification_id, profile_id in chosen
             ]
         }
         await self._write("Notifications.deleteNotifications", body)
+        self._forget(chosen.values())
+        return list(chosen.values())
+
+    def _forget(self, gone: Iterable[AulaNotification]) -> None:
+        """Leave out of the notifications last answered those deleted."""
+        keys = {(item.notification_id, item.institution_profile_id) for item in gone}
+        self._notifications = [item for item in self._notifications if (item.notification_id, item.institution_profile_id) not in keys]
 
     @staticmethod
     def _child_ids(children: Iterable[AulaChildProfile], name: str = "childIds[]") -> str:

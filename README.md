@@ -96,7 +96,9 @@ not send is refused with `ValueError`, before anything is sent.
   (`docs/aula-notifications.md`).
 - **Seen ("Markér som læst").** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes
-  them, and the post or picture is new no more.
+  them, and the post or picture is new no more. Each is deleted with its twin, the same
+  notification shown as a badge or as an alert, found among those last read by the first two
+  parts of its id; the notifications deleted are given back.
 - **Closed days and opening hours.** `get_closed_days(children)` lists the days the children's
   institutions are closed, such as a holiday, by name; `get_opening_hours(children, start, end)`
   their hours day by day, a day the institution is closed among them.
