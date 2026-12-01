@@ -78,3 +78,45 @@ def test_clearing_parts_of_aula_deletes_the_badges_of_their_areas_by_the_parts_n
     sent, left, left_known = _client_run(act)
     assert sent == ["notifications.deleteBadgeNotificationByModule"]
     assert left == left_known == ["PostSharedWithMe:501:Alert", "NewMessagePrivateInbox:7:Badge", "NewMedia:9:Badge"]
+
+
+def test_opening_an_album_deletes_its_notifications_that_it_was_shared_or_had_pictures_added_with_their_twins() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str], list[AulaNotification], int]:
+        aula.notifications = [
+            _note("AlbumShared:1:Badge", "Gallery", albumId=701),
+            _note("AlbumShared:1:Alert", "Gallery", albumId=701),
+            _note("MediaAddedToAlbum:2:Badge", "Gallery", albumId=701, mediaIds=[801]),
+            _note("MediaAddedToAlbum:3:Badge", "Gallery", albumId=702),
+            _note("NewMedia:4:Badge", "Album", albumId=701, mediaId=801),
+        ]
+        children = AulaProxyClient.flatten_children((await client.login()).profiles)
+        await client.get_notifications(children)
+        deleted = await client.mark_album_opened(701)
+        again = await client.mark_album_opened(701)
+        nothing = await client.mark_album_opened(702, [])
+        sent = aula.requests.count("Notifications.deleteNotifications")
+        return [note.notification_id for note in deleted], [str(note["notificationId"]) for note in aula.notifications], [*again, *nothing], sent
+
+    deleted, left, again, sent = _client_run(act)
+    assert deleted == ["AlbumShared:1:Badge", "AlbumShared:1:Alert", "MediaAddedToAlbum:2:Badge"]
+    assert left == ["MediaAddedToAlbum:3:Badge", "NewMedia:4:Badge"]
+    assert again == [] and sent == 1
+
+
+def test_showing_pictures_deletes_the_badges_of_those_new_and_tagged_with_their_twins() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str]]:
+        aula.notifications = [
+            _note("NewMedia:4:Badge", "Album", albumId=701, mediaId=801),
+            _note("NewMedia:4:Alert", "Album", albumId=701, mediaId=801),
+            _note("TaggedInMedia:11-802:Badge", "Gallery"),
+            _note("NewMedia:5:Badge", "Album", albumId=701, mediaId=803),
+            _note("TaggedInMedia:11-803:Alert", "Gallery"),
+        ]
+        children = AulaProxyClient.flatten_children((await client.login()).profiles)
+        known = await client.get_notifications(children)
+        deleted = await client.mark_media_shown([801, 802], known)
+        return [note.notification_id for note in deleted], [str(note["notificationId"]) for note in aula.notifications]
+
+    deleted, left = _client_run(act)
+    assert deleted == ["NewMedia:4:Badge", "TaggedInMedia:11-802:Badge", "NewMedia:4:Alert"]
+    assert left == ["NewMedia:5:Badge", "TaggedInMedia:11-803:Alert"]

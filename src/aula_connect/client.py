@@ -1,6 +1,6 @@
 """Aula read with tokens that are kept fresh: the API client and the login client together."""
 
-from collections.abc import AsyncGenerator, Awaitable, Collection, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Collection, Iterable, Sequence
 from contextlib import asynccontextmanager
 from functools import partial
 from typing import Any, Callable, Dict, List, cast
@@ -675,6 +675,18 @@ class AulaClient:
         `AulaProxyClient.delete_notifications`."""
         await self._ensure_valid_token()
         return await self._proxy.delete_notifications(notifications)
+
+    async def mark_album_opened(self, album_id: int, notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
+        """Delete the notifications Aula's portal deletes when an album is opened; see
+        `AulaProxyClient.mark_album_opened`."""
+        await self._ensure_valid_token()
+        return await self._proxy.mark_album_opened(album_id, notifications)
+
+    async def mark_media_shown(self, media_ids: Iterable[int], notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
+        """Delete the badges Aula's portal deletes when pictures are shown; see
+        `AulaProxyClient.mark_media_shown`."""
+        await self._ensure_valid_token()
+        return await self._proxy.mark_media_shown(media_ids, notifications)
 
     async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
         """Delete the user's badge notifications of parts of Aula; see `AulaProxyClient.clear_notifications`."""

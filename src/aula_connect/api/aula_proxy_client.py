@@ -21,7 +21,7 @@ from ..redact import redact
 from .aula_errors import AulaCredentialError, AulaApiError, ParseError
 from .models.constants import AulaWidgetId
 from .models.aula_message_thread_models import AulaMessageType
-from .models.aula_notification_models import MODULE_AREAS, NotificationArea, NotificationModule, NotificationType
+from .models.aula_notification_models import MODULE_AREAS, NotificationArea, NotificationModule, NotificationType, opened_album, shown_media
 from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedError
 from .models.aula_parser import now
 from .models.module import (
@@ -794,6 +794,30 @@ class AulaProxyClient:
         await self._write("Notifications.deleteNotifications", body)
         self._forget(chosen.values())
         return list(chosen.values())
+
+    async def mark_album_opened(self, album_id: int, notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
+        """Delete what Aula's portal deletes when the album `album_id` is opened: its notifications
+        that it was shared or had pictures added (`opened_album`), each with its twin.
+
+        They are looked for among `notifications`, or those Aula last answered with.
+
+        Returns:
+            The notifications deleted; none, and nothing sent, where none is found.
+        """
+        found = opened_album(self._notifications if notifications is None else notifications, album_id)
+        return await self.delete_notifications(found) if found else []
+
+    async def mark_media_shown(self, media_ids: Iterable[int], notifications: Sequence[AulaNotification] | None = None) -> List[AulaNotification]:
+        """Delete what Aula's portal deletes when the pictures and videos `media_ids` are shown:
+        the badges of those new and of those the user is tagged in (`shown_media`), each with its twin.
+
+        They are looked for among `notifications`, or those Aula last answered with.
+
+        Returns:
+            The notifications deleted; none, and nothing sent, where none is found.
+        """
+        found = shown_media(self._notifications if notifications is None else notifications, media_ids)
+        return await self.delete_notifications(found) if found else []
 
     async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
         """Delete the user's badge notifications of `modules`, parts of Aula, as Aula's portal

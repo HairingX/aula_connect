@@ -122,6 +122,12 @@ Aula's web app deletes notifications as the user sees what they are about
   two parts of its id. Aula's web app takes every notification whose id holds those two parts;
   the library takes those whose first two parts are those, so that `PostSharedWithMe:501` never
   takes `PostSharedWithMe:5012` with it.
+- **An album opened** deletes its notifications that it was shared (`AlbumShared`) or had
+  pictures added (`MediaAddedToAlbum`), of either type: `opened_album` selects them, and
+  `mark_album_opened` deletes them.
+- **Pictures shown** delete the badges of each picture or video new (`NewMedia`, by its
+  `mediaId`) or the user is tagged in (`TaggedInMedia`, by the id its notification's id names):
+  `shown_media` selects them, and `mark_media_shown` deletes them.
 - **Clearing a part of Aula** ("Ryd notifikationer fra") deletes the badges of its areas, sent
   once by `notifications.deleteBadgeNotificationByModule`, which takes the part's name, not an
   area's: `messages` (Messages), `calendar` (Calendar), `overview` (Posts and FileScanning),
