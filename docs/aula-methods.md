@@ -271,7 +271,7 @@ the web app does not ask may still be the mobile app's.
 | `NoticeBoardDevice.getCalendarEvents` | GET | staff | web | - | - |
 | `NoticeBoardDevice.getMedia` | GET | staff | web | - | - |
 | `NoticeBoardDevice.getPosts` | GET | staff | web | - | - |
-| `notifications.deleteBadgeNotificationByModule` | POST | write | web | - | - |
+| `notifications.deleteBadgeNotificationByModule` | POST | write | web | - | `notificationAreas` |
 | `Notifications.deleteNotifications` | POST | write | used | - | `notifications` |
 | `Notifications.getNotificationSettingsForActiveProfile` | GET | read | seen | - | - |
 | `notifications.getNotificationsForActiveProfile` | GET | read | seen | `activeChildrenIds[]`, `activeInstitutionCodes[]` | - |

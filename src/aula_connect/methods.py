@@ -289,7 +289,7 @@ _ALL: tuple[AulaMethod, ...] = (
     AulaMethod("NoticeBoardDevice.getCalendarEvents", "GET", _STAFF, _WEB),
     AulaMethod("NoticeBoardDevice.getMedia", "GET", _STAFF, _WEB),
     AulaMethod("NoticeBoardDevice.getPosts", "GET", _STAFF, _WEB),
-    AulaMethod("notifications.deleteBadgeNotificationByModule", "POST", _W, _WEB),
+    AulaMethod("notifications.deleteBadgeNotificationByModule", "POST", _W, _WEB, (), _q("notificationAreas")),
     AulaMethod("Notifications.deleteNotifications", "POST", _W, _USED, (), _q("notifications")),
     AulaMethod("Notifications.getNotificationSettingsForActiveProfile", "GET", _R, _SEEN),
     AulaMethod("notifications.getNotificationsForActiveProfile", "GET", _R, _SEEN, _q("activeChildrenIds[]", "activeInstitutionCodes[]")),

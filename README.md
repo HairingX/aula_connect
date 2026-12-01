@@ -99,6 +99,9 @@ not send is refused with `ValueError`, before anything is sent.
   them, and the post or picture is new no more. Each is deleted with its twin, the same
   notification shown as a badge or as an alert, found among those last read by the first two
   parts of its id; the notifications deleted are given back.
+  `clear_notifications(modules)` clears parts of Aula as its portal's "Ryd notifikationer fra"
+  does: Aula deletes the badges of their areas (`NotificationModule`: messages, calendar,
+  overview, gallery, documents and presence).
 - **Closed days and opening hours.** `get_closed_days(children)` lists the days the children's
   institutions are closed, such as a holiday, by name; `get_opening_hours(children, start, end)`
   their hours day by day, a day the institution is closed among them.

@@ -112,3 +112,18 @@ part, as Aula's web app reads it. The fields of `DashboardWasUpdated`, `FailedEs
 | Presence | `AulaPresenceNotification` | `startDate`, `endDate`, `isPresenceTimesRequired`, `noteToGuardians`, `responseDeadline`, `vacationRegistrationResponseId`, `vacationRequestName` |
 | Schedule | `AulaScheduleNotification` | `eventId`, `title`, `startTime`, `endTime`, `occurrenceDateTime`, `notificationMessage` |
 
+
+## Seen and cleared
+
+Aula's web app deletes notifications as the user sees what they are about
+(`Notifications.deleteNotifications`), and the library does as it does:
+
+- **Twins.** A notification is deleted with its twin, found among those last read by the first
+  two parts of its id. Aula's web app takes every notification whose id holds those two parts;
+  the library takes those whose first two parts are those, so that `PostSharedWithMe:501` never
+  takes `PostSharedWithMe:5012` with it.
+- **Clearing a part of Aula** ("Ryd notifikationer fra") deletes the badges of its areas, sent
+  once by `notifications.deleteBadgeNotificationByModule`, which takes the part's name, not an
+  area's: `messages` (Messages), `calendar` (Calendar), `overview` (Posts and FileScanning),
+  `gallery` (Gallery), `documents` (Documents) and `presence` (Presence). An album's
+  notifications (Album) are counted under no part.

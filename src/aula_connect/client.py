@@ -48,6 +48,7 @@ from .api.module import (
     AulaWeeklyPlan,
     AulaChildProfile,
     AulaNotification,
+    NotificationModule,
 )
 from .anomaly import Anomaly
 from .api.aula_errors import AulaApiError, AulaCredentialError, MethodRefusedError, NoSickReportRouteError, SickReportFinalError
@@ -662,6 +663,11 @@ class AulaClient:
         `AulaProxyClient.delete_notifications`."""
         await self._ensure_valid_token()
         return await self._proxy.delete_notifications(notifications)
+
+    async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
+        """Delete the user's badge notifications of parts of Aula; see `AulaProxyClient.clear_notifications`."""
+        await self._ensure_valid_token()
+        await self._proxy.clear_notifications(modules)
 
     async def delete_vacation(self, vacation_id: int) -> None:
         """Delete a vacation of one of the login's children; see `AulaProxyClient.delete_vacation`."""

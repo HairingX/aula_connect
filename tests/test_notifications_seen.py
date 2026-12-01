@@ -1,9 +1,11 @@
 """Deleting Aula's notifications as Aula's portal does when the user sees what they are about."""
 
-from typing import Any
+from typing import Any, cast
+
+import pytest
 
 from aula_connect import AulaClient
-from aula_connect.api.module import AulaNotification, AulaProxyClient
+from aula_connect.api.module import AulaNotification, AulaProxyClient, NotificationModule
 from aula_connect.testing import SimulatedAulaApi
 
 from test_capture import _client_run
@@ -50,3 +52,29 @@ def test_a_notification_not_among_those_read_is_deleted_as_it_is_given_and_each_
         return [note.notification_id for note in deleted], [str(note["notificationId"]) for note in aula.notifications]
 
     assert _client_run(act) == (["NewMedia:9:Badge"], ["NewMedia:9:Alert"])
+
+
+def test_clearing_parts_of_aula_deletes_the_badges_of_their_areas_by_the_parts_names() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str], list[str]]:
+        aula.notifications = [
+            _note("PostSharedWithMe:501:Badge"),
+            _note("PostSharedWithMe:501:Alert"),
+            _note("FileScanFailedPost:3:Badge", "FileScanning"),
+            _note("NewMessagePrivateInbox:7:Badge", "Messages"),
+            _note("NewMedia:9:Badge", "Album"),
+            _note("AlbumShared:4:Badge", "Gallery"),
+        ]
+        children = AulaProxyClient.flatten_children((await client.login()).profiles)
+        await client.get_notifications(children)
+        await client.clear_notifications([NotificationModule.OVERVIEW, NotificationModule.GALLERY, NotificationModule.OVERVIEW])
+        with pytest.raises(ValueError, match="No part of Aula"):
+            await client.clear_notifications([])
+        with pytest.raises(ValueError, match="does not clear"):
+            await client.clear_notifications([cast(NotificationModule, "Messages")])
+        sent = [name for name in aula.requests if name == "notifications.deleteBadgeNotificationByModule"]
+        left = [str(note["notificationId"]) for note in aula.notifications]
+        return sent, left, [note.notification_id for note in client.api.notifications]
+
+    sent, left, left_known = _client_run(act)
+    assert sent == ["notifications.deleteBadgeNotificationByModule"]
+    assert left == left_known == ["PostSharedWithMe:501:Alert", "NewMessagePrivateInbox:7:Badge", "NewMedia:9:Badge"]

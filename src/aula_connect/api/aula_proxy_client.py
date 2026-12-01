@@ -21,7 +21,7 @@ from ..redact import redact
 from .aula_errors import AulaCredentialError, AulaApiError, ParseError
 from .models.constants import AulaWidgetId
 from .models.aula_message_thread_models import AulaMessageType
-from .models.aula_notification_models import NotificationArea
+from .models.aula_notification_models import MODULE_AREAS, NotificationArea, NotificationModule, NotificationType
 from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedError
 from .models.aula_parser import now
 from .models.module import (
@@ -792,6 +792,26 @@ class AulaProxyClient:
         await self._write("Notifications.deleteNotifications", body)
         self._forget(chosen.values())
         return list(chosen.values())
+
+    async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
+        """Delete the user's badge notifications of `modules`, parts of Aula, as Aula's portal
+        does when told to clear them ("Ryd notifikationer fra"); sent once, never again.
+
+        Aula deletes the badges of the areas each part counts (`MODULE_AREAS`), and they are left
+        out of the notifications last read.
+
+        Raises:
+            ValueError: No part, or one Aula's portal does not clear, is given.
+        """
+        chosen = list(dict.fromkeys(modules))
+        if not chosen:
+            raise ValueError("No part of Aula is given")
+        known = {str(module) for module in NotificationModule}
+        if any(module not in known for module in chosen):
+            raise ValueError("A part of Aula is given whose notifications Aula's portal does not clear")
+        await self._write("notifications.deleteBadgeNotificationByModule", {"notificationAreas": [str(module) for module in chosen]})
+        areas = {area for module in chosen for area in MODULE_AREAS[NotificationModule(module)]}
+        self._forget(item for item in self._notifications if item.area in areas and item.notification_type == NotificationType.BADGE)
 
     def _forget(self, gone: Iterable[AulaNotification]) -> None:
         """Leave out of the notifications last answered those deleted."""

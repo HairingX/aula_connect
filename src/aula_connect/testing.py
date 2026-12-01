@@ -30,6 +30,7 @@ from aiohttp.test_utils import TestServer
 from mitid_connect.testing import Network, SimulatedMitID, User
 
 from .api.aula_proxy_client import AulaProxyClient
+from .api.models.aula_notification_models import MODULE_AREAS, NotificationModule
 from .methods import known
 from .login import AulaLoginClient
 from .widget_probe import probe_session
@@ -712,6 +713,7 @@ class SimulatedAulaApi:
                 | "messaging.reply"
                 | "messaging.setLastReadMessage"
                 | "Notifications.deleteNotifications"
+                | "notifications.deleteBadgeNotificationByModule"
             ):
                 try:
                     body: object = await request.json()
@@ -871,6 +873,16 @@ class SimulatedAulaApi:
                 self.notifications = [
                     item for item in self.notifications
                     if (item.get("notificationId"), item.get("institutionProfileId")) not in keys
+                ]
+                return self._ok(None)
+            case "notifications.deleteBadgeNotificationByModule":
+                modules = body.get("notificationAreas")
+                known = {str(module) for module in NotificationModule}
+                if set(body) != {"notificationAreas"} or not isinstance(modules, list) or not modules or not set(cast(list[object], modules)) <= known:
+                    return self._refused()
+                areas = {str(area) for module in cast(list[str], modules) for area in MODULE_AREAS[NotificationModule(module)]}
+                self.notifications = [
+                    item for item in self.notifications if item.get("notificationType") != "Badge" or item.get("notificationArea") not in areas
                 ]
                 return self._ok(None)
             case "calendar.deleteEvent":
