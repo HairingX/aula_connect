@@ -42,7 +42,9 @@ Reading a post alone, `posts.getById`, as Aula's portal does when a post is open
 too, as it may delete the post's notifications. Where a notification names a post,
 `read_everything` reads the first such post alone right after the notifications, and the
 notifications again five seconds later at the least; how many of that post's notifications went
-is in `read_marks` as `posts.getById`.
+is in `read_marks` as `posts.getById`. That read may itself tell Aula the post was seen. The
+catalog takes its answer rather than asking the post again, and the notifications' marks are read
+again from the read before it.
 
 A name not listed may still be one Aula has. `read` asks one where it is named as a method that
 gets, `<area>.get<What>` or `<area>.find<What>`, and is about neither messages nor secure documents.

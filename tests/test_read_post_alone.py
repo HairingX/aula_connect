@@ -1,12 +1,17 @@
 """Whether reading a post alone deletes its notifications, as read_everything measures it."""
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiohttp import web
 
+from aula_connect import AulaClient
+from aula_connect.api.models.aula_notification_models import AulaPostSharedWithMeNotification
+from aula_connect.api.module import AulaProxyClient
 from aula_connect.read_marks import compare, post_read_alone
+from aula_connect.testing import SimulatedAulaApi
 
-from test_capture import _read_everything
+from test_capture import _client_run, _read_everything
 
 
 def _post_notes() -> list[dict[str, object]]:
@@ -27,6 +32,40 @@ def test_the_notifications_of_a_post_are_read_before_and_after_it_is_read_alone(
     asked = aula.requests
     first_post = asked.index("posts.getById")
     assert asked[first_post - 1] == asked[first_post + 1] == "notifications.getNotificationsForActiveProfile"
+
+
+def test_the_post_read_alone_is_not_asked_again_by_the_catalog_which_takes_its_answer() -> None:
+    failed, _, client, aula = _read_everything(notifications=_post_notes())
+    assert aula.requests.count("posts.getById") == 1
+    assert not [line for line in failed if line.startswith("posts.getById")]
+    assert any(exchange.endpoint == "posts.getById" for exchange in client.api.recorder.exchanges())
+
+
+def test_the_notifications_marks_are_read_again_from_before_the_post_was_read_alone() -> None:
+    notes = _post_notes()
+
+    async def post_seen(request: web.Request) -> web.Response:
+        notes[:] = [note for note in notes if note["postId"] != 501]
+        return web.json_response({"status": {"code": 0, "message": "OK"}, "data": {"id": 501}, "version": 25})
+
+    _, responses, _, _ = _read_everything(answers={"posts.getById": post_seen}, notifications=notes)
+    [mark] = [mark for mark in responses["read_marks"] if mark["method"] == "notifications.getNotificationsForActiveProfile"]
+    assert (mark["before"], mark["after"], mark["moved"]) == (3, 1, 2)
+
+
+def test_nothing_is_read_alone_where_no_notifications_were_read_before() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], int]:
+        children = AulaProxyClient.flatten_children((await client.login()).profiles)
+
+        async def read(what: str, call: Callable[[], Awaitable[Any]]) -> Any:
+            return await call()
+
+        note = AulaPostSharedWithMeNotification(notification_id="PostSharedWithMe:4001:Badge", post_id=501)
+        await client._probe_post_read_alone(read, children, [note])
+        return aula.requests, len(client.responses(b"k")["read_marks"])
+
+    requests, marks = _client_run(act)
+    assert "posts.getById" not in requests and marks == 0
 
 
 def test_a_post_read_alone_that_deletes_its_notifications_is_told_moved() -> None:
