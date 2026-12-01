@@ -58,6 +58,7 @@ from .api.aula_errors import AulaApiError, AulaCredentialError, MethodRefusedErr
 from .catalog_read import FOLLOWED, NO_VALUES, UNKNOWN_VALUES, Account, plan, readable, then
 from .methods import Kind, alike, known
 from .pseudonym import pseudonymised, shapes
+from .shapes import merged_kinds, relations
 from . import read_marks
 from .read_marks import WATCHED, ReadMark, compare
 from .login import AulaLoginClient
@@ -451,7 +452,9 @@ class AulaClient:
 
         One `key` replaces a value by the same other value each time; see `aula_connect.pseudonym`.
         The MitID username and every token the client holds are hidden wherever they are. The
-        answers are listed with Aula's API version and the type at each place of each kind.
+        answers are listed with Aula's API version, the type at each place of each kind of answer
+        and of each kind of notification, and where the ids of an answer equal those of another:
+        the places only, never the values.
         """
         secrets = [self._mitid_username, self._access_token, self._refresh_token, *self._proxy.secrets(), *self._tabulex_secrets]
         exchanges = pseudonymised(self._proxy.recorder.exchanges(), key, secrets)
@@ -460,6 +463,7 @@ class AulaClient:
             found = kinds.setdefault(f"{exchange['method']} {exchange['endpoint']}", {})
             for at, types in shapes(exchange["response"]).items():
                 found.setdefault(at, set()).update(types)
+        answered = [(f"{exchange.method} {exchange.endpoint}", exchange.response) for exchange in self._proxy.recorder.exchanges() if not exchange.failed]
         return {
             "aula_api_version": self._proxy.api_version,
             "read_marks": [mark.as_dict() for mark in self._read_marks],
@@ -468,6 +472,8 @@ class AulaClient:
                 kind: {at: sorted(types) for at, types in sorted(found.items())}
                 for kind, found in sorted(kinds.items())
             },
+            "notification_shapes": merged_kinds({}, answered),
+            "relations": relations(answered),
         }
 
     async def get_daily_overviews(

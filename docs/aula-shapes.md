@@ -18,3 +18,29 @@ changes them.
 - **What the tests hold to it.** The simulated Aula of `aula_connect.testing` answers every
   request the reference knows, in no shape the reference does not know, so that the made-up
   answers the tests run on are shaped as Aula's.
+
+## The kinds of notifications
+
+The notifications are listed in one answer, `GET notifications.getNotificationsForActiveProfile`,
+whose shape merges every kind. `src/aula_connect/notification_shapes.json` holds the shape of each
+kind apart, by its area and event type as Aula names them, such as `Album/NewMedia`: the type at
+each place of one notification. A name that is no name is `<unrecognised>`, and one missing
+`<missing>`. It shows which fields each kind of notification has, beside those the models read
+(`docs/aula-notifications.md`).
+
+## Where ids are seen again
+
+`src/aula_connect/relations.json` holds, for each place in an answer where an id stands, the
+places in answers to other requests where an object's own id (`id`) was seen with the same value:
+such as `notification Calendar/InvitedToEventResponseRequired eventId` and
+`POST calendar.getEventsByProfileIdsAndResourceIds data[].id`. An id is a number or a text under a
+key `id`, or one ending in `Id` or `Ids`, of four characters at the least, as a shorter one could
+be equal by chance. A notification's places are named by its kind. It holds the places only, never
+a value: the values are compared where they are, in the answers the client keeps, or in
+diagnostics, where who someone is is replaced the same way each time, so that what belongs
+together still does.
+
+Both are added to with `python scripts/update_shapes.py <diagnostics>.json...`, as the shapes
+are, and both only grow. A request that names a number of four digits or more, such as a widget's
+path with a child's id, is left out of all three files. `AulaClient.responses` lists the kinds
+(`notification_shapes`) and the relations (`relations`) of the answers the client keeps.

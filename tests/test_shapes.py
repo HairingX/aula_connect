@@ -1,12 +1,29 @@
 """The known shape of Aula's answers, and what tells an answer's shape changed."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from aula_connect.shapes import KNOWN, main, merged, unknown
+from aula_connect.shapes import (
+    KNOWN,
+    KNOWN_KINDS,
+    NOTIFICATIONS,
+    RELATIONS,
+    ids,
+    kind,
+    kinds,
+    main,
+    merged,
+    merged_kinds,
+    merged_relations,
+    relations,
+    unknown,
+)
+
+from test_capture import _read_everything
 
 EVENT = "GET calendar.getEventById"
 
@@ -63,6 +80,99 @@ def test_the_reference_file_takes_the_answers_of_diagnostics_files(tmp_path: Pat
     assert reference.read_text(encoding="utf-8").endswith("}\n")
 
 
+def test_the_reference_files_take_the_kinds_of_notifications_and_the_relations_of_diagnostics(tmp_path: Path) -> None:
+    files = {name: tmp_path / f"{name}.json" for name in ("shapes", "kinds", "relations")}
+    for file in files.values():
+        file.write_text("{}", encoding="utf-8")
+    notification = {"notificationArea": "Album", "notificationEventType": "NewMedia", "albumId": 70001}
+    exchanges = [
+        {"method": "GET", "endpoint": "notifications.getNotificationsForActiveProfile", "status": 200, "response": {"data": [notification]}},
+        {"method": "GET", "endpoint": "gallery.getAlbums", "status": 200, "response": {"data": [{"id": 70001}]}},
+        {"method": "GET", "endpoint": "/api/Fravaer/Idag/70001", "status": 200, "response": {"id": 70001}},
+        {"method": "GET", "endpoint": "gallery.getMedia", "status": 404, "response": {"data": {"album": {"id": 70001}}}},
+    ]
+    diagnostics = tmp_path / "diagnostics.json"
+    diagnostics.write_text(json.dumps({"data": {"aula": {"exchanges": exchanges}}}), encoding="utf-8")
+    main([str(diagnostics)], *(str(file) for file in files.values()))
+    shapes, found_kinds, found_relations = (json.loads(file.read_text(encoding="utf-8")) for file in files.values())
+    assert sorted(shapes) == ["GET gallery.getAlbums", NOTIFICATIONS]
+    assert found_kinds == {
+        "Album/NewMedia": {".": ["object"], "albumId": ["int"], "notificationArea": ["str"], "notificationEventType": ["str"]}
+    }
+    assert found_relations == {"notification Album/NewMedia albumId": ["GET gallery.getAlbums data[].id"]}
+
+
+def test_a_notifications_kind_is_its_area_and_event_type_by_their_names() -> None:
+    assert kind({"notificationArea": "Album", "notificationEventType": "NewMedia"}) == "Album/NewMedia"
+    assert kind({"notificationEventType": "Alma Example"}) == "<missing>/<unrecognised>"
+
+
+def test_each_kind_of_notification_has_a_shape_of_its_own() -> None:
+    answer = {
+        "data": [
+            {"notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": 1},
+            {"notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": None},
+            {"notificationArea": "Album", "notificationEventType": "NewMedia", "mediaId": 2},
+            "not a notification",
+        ]
+    }
+    found = kinds(answer)
+    assert found["Posts/PostSharedWithMe"]["postId"] == ["int", "null"]
+    assert "postId" not in found["Album/NewMedia"] and found["Album/NewMedia"]["mediaId"] == ["int"]
+    assert kinds(None) == kinds({"data": "x"}) == {}
+    assert merged_kinds({"Album/NewMedia": {"albumId": ["int"]}}, [(NOTIFICATIONS, answer), ("GET x.getY", answer)])["Album/NewMedia"] == {
+        ".": ["object"],
+        "albumId": ["int"],
+        "mediaId": ["int"],
+        "notificationArea": ["str"],
+        "notificationEventType": ["str"],
+    }
+
+
+def test_the_ids_of_an_answer_are_those_under_keys_of_ids_long_enough_by_their_places() -> None:
+    answer = {
+        "data": [{"id": 10001, "childIds": [20001, 2, True], "ownerId": "30001", "count": 40001, "groupId": None, "inner": {"id": 50001}}],
+        "status": {"code": 0},
+    }
+    assert ids("GET x.getY", answer) == {
+        "GET x.getY data[].id": {"10001"},
+        "GET x.getY data[].childIds[]": {"20001"},
+        "GET x.getY data[].ownerId": {"30001"},
+        "GET x.getY data[].inner.id": {"50001"},
+    }
+    notifications = {"data": [{"notificationArea": "Album", "notificationEventType": "NewMedia", "mediaId": 60001}], "id": 70001}
+    assert ids(NOTIFICATIONS, notifications) == {
+        "notification Album/NewMedia mediaId": {"60001"},
+        f"{NOTIFICATIONS} id": {"70001"},
+    }
+    assert ids(NOTIFICATIONS, "text") == {}
+
+
+def test_a_relation_names_where_an_id_was_seen_as_an_objects_own_id_in_another_answer_never_the_value() -> None:
+    answers = [
+        ("GET calendar.getEvents", {"data": [{"id": 50001, "creatorId": 30001}]}),
+        ("GET profiles.getProfile", {"data": {"id": 30001, "eventIds": [50001]}}),
+        ("GET calendar.getEventById", {"data": {"id": 50001, "relatedId": 50001}}),
+        (NOTIFICATIONS, {"data": [{"notificationArea": "Calendar", "notificationEventType": "InvitedToEventResponseRequired", "eventId": 50001}]}),
+        ("GET /api/Fravaer/Idag/50001", {"id": 50001}),
+    ]
+    found = relations(answers)
+    assert found == {
+        "GET calendar.getEventById data.id": ["GET calendar.getEvents data[].id"],
+        "GET calendar.getEventById data.relatedId": ["GET calendar.getEvents data[].id"],
+        "GET calendar.getEvents data[].creatorId": ["GET profiles.getProfile data.id"],
+        "GET calendar.getEvents data[].id": ["GET calendar.getEventById data.id"],
+        "GET profiles.getProfile data.eventIds[]": ["GET calendar.getEventById data.id", "GET calendar.getEvents data[].id"],
+        "notification Calendar/InvitedToEventResponseRequired eventId": ["GET calendar.getEventById data.id", "GET calendar.getEvents data[].id"],
+    }
+    assert "50001" not in json.dumps(found)
+    assert merged_relations({"a b": ["c d"]}, answers[:2]) == {
+        "GET calendar.getEvents data[].creatorId": ["GET profiles.getProfile data.id"],
+        "GET profiles.getProfile data.eventIds[]": ["GET calendar.getEvents data[].id"],
+        "a b": ["c d"],
+    }
+
+
 @pytest.mark.parametrize("request_", sorted(KNOWN))
 def test_the_known_shapes_name_fields_and_types_and_never_a_value(request_: str) -> None:
     for at, types in KNOWN[request_].items():
@@ -70,6 +180,32 @@ def test_the_known_shapes_name_fields_and_types_and_never_a_value(request_: str)
         assert set(types) <= {"object", "list", "str", "int", "float", "bool", "null"}, (at, types)
 
 
+@pytest.mark.parametrize("name", sorted(KNOWN_KINDS))
+def test_the_known_kinds_of_notifications_name_areas_event_types_fields_and_types_and_never_a_value(name: str) -> None:
+    area, event_type = name.split("/")
+    assert area.isidentifier() and event_type.isidentifier()
+    for at, types in KNOWN_KINDS[name].items():
+        assert at == "." or all(part.isidentifier() for part in at.replace("[]", ".").split(".") if part), at
+        assert set(types) <= {"object", "list", "str", "int", "float", "bool", "null"}, (at, types)
+
+
+PLACE = re.compile(r"(?:(?:GET|POST) [A-Za-z/.]+|notification [A-Za-z_]+/[A-Za-z_]+) [A-Za-z_.\[\]]+")
+
+
+@pytest.mark.parametrize("place", sorted(RELATIONS))
+def test_the_known_relations_name_places_and_never_a_value(place: str) -> None:
+    assert PLACE.fullmatch(place), place
+    assert RELATIONS[place] and all(PLACE.fullmatch(other) for other in RELATIONS[place]), RELATIONS[place]
+
+
 def test_a_notification_of_a_post_is_a_known_shape() -> None:
     post = {"postId": 1, "postTitle": "Juleklip", "groupId": None, "groupName": None}
     assert unknown("GET notifications.getNotificationsForActiveProfile", {"data": [post]}) == []
+
+
+def test_the_responses_tell_the_shape_of_each_kind_of_notification_and_where_ids_were_seen_again() -> None:
+    note: dict[str, object] = {"notificationId": "PostSharedWithMe:4001:Badge", "notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": 501}
+    _, responses, _, _ = _read_everything(notifications=[note])
+    assert sorted(responses["notification_shapes"]) == ["Posts/PostSharedWithMe"]
+    assert responses["notification_shapes"]["Posts/PostSharedWithMe"]["postId"] == ["int"]
+    assert responses["relations"]["GET messaging.getMessagesForThread data.id"] == ["GET messaging.getThreads data.threads[].id"]

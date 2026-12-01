@@ -19,7 +19,8 @@ fields of `AulaNotification`: `notificationId`, `notificationArea`, `notificatio
   is None. Only a notification without an id is not read, as nothing can be done with it.
 - **Where the fields come from.** Each field is one Aula's web app reads of a notification of
   that type or area (the scripts its page at https://www.aula.dk/portal/ loads), one seen in
-  Aula's answers (`shapes.json`), or one the models had before. A field Aula sends that is not modelled is in the shapes.
+  Aula's answers (`shapes.json`, and the shape of each kind apart in `notification_shapes.json`),
+  or one the models had before. A field Aula sends that is not modelled is in the shapes.
 - **Told by.** How the area of an event type is known: `seen`, Aula sent it so; `web`, Aula's web
   app reads it under that area; `name`, by what it is about, not yet seen; `-`, the web app ties
   it to no area.

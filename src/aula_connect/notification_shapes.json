@@ -1,0 +1,134 @@
+{
+ "Album/NewMedia": {
+  ".": [
+   "object"
+  ],
+  "albumId": [
+   "int"
+  ],
+  "expires": [
+   "str"
+  ],
+  "institutionCode": [
+   "str"
+  ],
+  "institutionProfileId": [
+   "int"
+  ],
+  "mediaId": [
+   "int"
+  ],
+  "notificationArea": [
+   "str"
+  ],
+  "notificationEventType": [
+   "str"
+  ],
+  "notificationId": [
+   "str"
+  ],
+  "notificationType": [
+   "str"
+  ],
+  "relatedChildInstitutionProfileId": [
+   "null"
+  ],
+  "relatedChildName": [
+   "null"
+  ],
+  "triggered": [
+   "str"
+  ]
+ },
+ "Messages/NewMessagePrivateInbox": {
+  ".": [
+   "object"
+  ],
+  "expires": [
+   "str"
+  ],
+  "folderId": [
+   "null"
+  ],
+  "institutionCode": [
+   "str"
+  ],
+  "institutionProfileId": [
+   "int"
+  ],
+  "messageText": [
+   "str"
+  ],
+  "notificationArea": [
+   "str"
+  ],
+  "notificationEventType": [
+   "str"
+  ],
+  "notificationId": [
+   "str"
+  ],
+  "notificationType": [
+   "str"
+  ],
+  "relatedChildInstitutionProfileId": [
+   "null"
+  ],
+  "relatedInstitution": [
+   "null"
+  ],
+  "senderName": [
+   "str"
+  ],
+  "threadId": [
+   "int"
+  ],
+  "triggered": [
+   "str"
+  ]
+ },
+ "Posts/PostSharedWithMe": {
+  ".": [
+   "object"
+  ],
+  "expires": [
+   "str"
+  ],
+  "groupId": [
+   "null"
+  ],
+  "groupName": [
+   "null"
+  ],
+  "institutionCode": [
+   "str"
+  ],
+  "institutionProfileId": [
+   "int"
+  ],
+  "notificationArea": [
+   "str"
+  ],
+  "notificationEventType": [
+   "str"
+  ],
+  "notificationId": [
+   "str"
+  ],
+  "notificationType": [
+   "str"
+  ],
+  "postId": [
+   "int"
+  ],
+  "postTitle": [
+   "str"
+  ],
+  "relatedChildInstitutionProfileId": [
+   "null"
+  ],
+  "triggered": [
+   "str"
+  ]
+ }
+}
