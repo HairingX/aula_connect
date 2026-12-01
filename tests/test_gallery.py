@@ -13,7 +13,7 @@ from test_capture import _client_run
 STATUS: AulaStatusData = {"code": 0, "message": "OK"}
 
 
-def test_the_albums_are_read_newest_first_for_the_guardian_and_the_children() -> None:
+def test_the_albums_are_read_newest_first_for_the_children_alone() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaAlbum], str]:
         login = await client.login()
         return await client.get_albums(login.profiles, 5), client.api.recorder.exchanges()[-1].url
@@ -21,7 +21,7 @@ def test_the_albums_are_read_newest_first_for_the_guardian_and_the_children() ->
     albums, url = _client_run(act)
     for part in ("limit=5", "sortOn=createdAt", "orderDirection=desc", "filterBy=all"):
         assert part in url
-    assert "filterInstProfileIds[]=21" in url or "filterInstProfileIds%5B%5D=21" in url
+    assert "filterInstProfileIds[]=21" not in url and "filterInstProfileIds%5B%5D=21" not in url
     assert "filterInstProfileIds[]=11" in url or "filterInstProfileIds%5B%5D=11" in url
     assert albums == [
         AulaAlbum(
@@ -43,6 +43,8 @@ def test_an_album_s_pictures_are_read_with_the_children_tagged_in_them() -> None
     page, url = _client_run(act)
     for part in ("albumId=701", "index=0", "limit=30", "sortOn=uploadedAt"):
         assert part in url
+    assert "filterInstProfileIds%5B%5D=11" in url or "filterInstProfileIds[]=11" in url
+    assert "filterInstProfileIds%5B%5D=21" not in url and "filterInstProfileIds[]=21" not in url
     assert page.total == 1
     assert page.album is not None and page.album.title == "Udflugt"
     assert page.media == [

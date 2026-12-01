@@ -88,7 +88,7 @@ def plan(account: Account) -> list[tuple[str, Params]]:
                 ("sortOn", "createdAt"),
                 ("orderDirection", "desc"),
                 ("filterBy", "all"),
-                *_many("filterInstProfileIds[]", everyone),
+                *_many("filterInstProfileIds[]", kids),
             ),
         ),
         ("groups.getGroupsByContext", _many("childInstitutionProfileIds[]", kids)),
@@ -169,7 +169,7 @@ def then(method: str, data: Any, account: Account) -> list[tuple[str, Params]]:
                         ("sortOn", "uploadedAt"),
                         ("orderDirection", "desc"),
                         ("filterBy", "all"),
-                        *_many("filterInstProfileIds[]", account.profiles),
+                        *_many("filterInstProfileIds[]", account.children),
                     ),
                 )
                 for album in _ids(data, "albums")[:1]

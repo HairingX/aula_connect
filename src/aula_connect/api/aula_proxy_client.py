@@ -978,15 +978,12 @@ class AulaProxyClient:
 
     @staticmethod
     def _gallery_profiles(profiles: List[AulaProfile]) -> str:
-        """The guardian's and the children's institution profile ids, as the gallery's filter."""
-        ids = dict.fromkeys(
-            [own.id for profile in profiles for own in profile.institution_profiles]
-            + [child.id for profile in profiles for child in profile.children]
-        )
+        """The children's institution profile ids, as the gallery's filter a guardian sends in Aula's portal."""
+        ids = dict.fromkeys(child.id for profile in profiles for child in profile.children)
         return "".join(f"&filterInstProfileIds[]={i}" for i in ids)
 
     async def get_albums(self, profiles: List[AulaProfile], limit: int = 20) -> List[AulaAlbum]:
-        """The newest albums of the gallery shared with the guardian and the children, `limit` of them."""
+        """The newest albums of the gallery shared with the children, `limit` of them."""
         query = f"&index=0&limit={limit}&sortOn=createdAt&orderDirection=desc&filterBy=all" + self._gallery_profiles(profiles)
         return await self._get("gallery.getAlbums", "albums", query, AulaGalleryParser.parse_albums_response, [])
 

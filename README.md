@@ -86,7 +86,7 @@ not send is refused with `ValueError`, before anything is sent.
   `get_post(post_id)` reads one post alone, as Aula's portal does when it is opened; that may
   tell Aula the post was read.
 - **Gallery ("Galleri").** `get_albums(profiles, limit=20)` reads the newest albums shared with
-  the guardian and the children: each one's title, description, when and by whom it was made, and
+  the children, asked for them alone as Aula's portal asks for a guardian: each one's title, description, when and by whom it was made, and
   small pictures of it; `get_album_media(profiles, album_id, index=0, limit=60)` an album's
   pictures and videos, the newest first, each with a picture of it at two sizes, its file, the
   children tagged in it - by id, and every child tagged by name in `tagged` - and who put it there, with their role. Aula's links to them expire. What is new is what Aula's notifications of

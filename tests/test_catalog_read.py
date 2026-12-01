@@ -54,3 +54,9 @@ def test_a_post_is_never_read_alone_as_that_may_tell_aula_it_was_read() -> None:
     assert "posts.getById" not in FOLLOWED
     assert "may tell Aula the post was read" in NO_VALUES["posts.getById"]
 
+
+def test_the_gallery_is_asked_of_the_children_alone_as_aula_s_portal_asks_it_for_a_guardian() -> None:
+    [albums] = [params for method, params in plan(ACCOUNT) if method == "gallery.getAlbums"]
+    [media] = then("gallery.getAlbums", [{"id": 7}], ACCOUNT)
+    for params in (albums, media[1]):
+        assert [value for name, value in params if name == "filterInstProfileIds[]"] == ["11"]

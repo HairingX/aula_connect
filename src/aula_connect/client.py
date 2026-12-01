@@ -648,7 +648,7 @@ class AulaClient:
         return await self._proxy.get_media(media_id)
 
     async def get_albums(self, profiles: List[AulaProfile], limit: int = 20) -> List[AulaAlbum]:
-        """The newest albums of the gallery shared with the guardian and the children, `limit` of them."""
+        """The newest albums of the gallery shared with the children, `limit` of them."""
         await self._ensure_valid_token()
         return await self._proxy.get_albums(profiles, limit)
 
