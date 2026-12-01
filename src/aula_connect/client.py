@@ -50,6 +50,7 @@ from .api.module import (
     AulaWeeklyPlan,
     AulaChildProfile,
     AulaNotification,
+    AulaPostNotification,
     NotificationModule,
 )
 from .anomaly import Anomaly
@@ -280,7 +281,8 @@ class AulaClient:
         found = await read("message threads", self.get_message_threads) or []
         for thread in [thread for thread in found if not thread.sensitive]:
             await read("messages", partial(self.get_messages, thread))
-        await read("notifications", partial(self.get_notifications, children))
+        notifications = await read("notifications", partial(self.get_notifications, children)) or []
+        await self._read_post_alone(read, children, notifications)
         for institution in institutions.values():
             events = await read("calendar events", partial(self.get_calendar_events, [institution], start, end)) or []
             for event in [event for event in events if event.type != "lesson"]:
@@ -302,6 +304,27 @@ class AulaClient:
         await self._read_catalog(read, profiles, children, start, end, failed)
         await self._read_marks_again(read, children)
         return failed
+
+    async def _read_post_alone(
+        self,
+        read: Callable[[str, Callable[[], Awaitable[Any]]], Awaitable[Any]],
+        children: List[AulaChildProfile],
+        notifications: Sequence[AulaNotification],
+    ) -> None:
+        """Read alone the first post a notification names, then the notifications again, at least
+        `read_marks.RECHECK_AFTER` later, and keep whether reading it deleted its notifications."""
+        post_id = next((found.post_id for found in notifications if isinstance(found, AulaPostNotification) and found.post_id is not None), None)
+        if post_id is None:
+            return
+        recorder = self._proxy.recorder
+        method = "notifications.getNotificationsForActiveProfile"
+        first = next(e for e in reversed(recorder.exchanges()) if e.endpoint == method and not e.failed)
+        await read("posts.getById alone", partial(self.get_post, post_id))
+        await asyncio.sleep(read_marks.RECHECK_AFTER.total_seconds())
+        await read(f"{method} after posts.getById", partial(self.get_notifications, children))
+        second = next(e for e in reversed(recorder.exchanges()) if e.endpoint == method)
+        if second is not first and not second.failed:
+            self._read_marks.append(compare(read_marks.post_read_alone(post_id), first.response, second.response, (second.at - first.at).total_seconds()))
 
     async def _read_marks_again(
         self, read: Callable[[str, Callable[[], Awaitable[Any]]], Awaitable[Any]], children: List[AulaChildProfile]

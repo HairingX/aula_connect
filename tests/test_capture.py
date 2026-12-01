@@ -145,7 +145,7 @@ def _account(aula: SimulatedAulaApi) -> None:
 
 
 def _read_everything(
-    key: bytes = KEY, answers: dict[str, Any] | None = None, seen: bool = False
+    key: bytes = KEY, answers: dict[str, Any] | None = None, seen: bool = False, notifications: list[dict[str, object]] | None = None
 ) -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi]:
     async def run() -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi]:
         async with (
@@ -158,6 +158,7 @@ def _read_everything(
             _account(aula)
             aula.answers.update(answers or {})
             aula.reading_posts_sees_them = seen
+            aula.notifications = notifications if notifications is not None else []
             client = AulaClient(
                 session,
                 access_token=tokens["access_token"],

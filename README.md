@@ -197,8 +197,8 @@ answers = client.responses(key)  # key: bytes kept secret, the same each time
 
 `answers` holds Aula's API version, whether reading moved Aula's marks of what was seen
 (`read_marks`: the news feed's last seen, the threads read, the notifications waiting, each read
-twice), each request with its answer, and the type at each place of
-each kind of answer, to see where Aula has changed. All the answers say is replaced, but how they
+twice, and whether reading a post alone deleted its notifications), each request with its
+answer, and the type at each place of each kind of answer, to see where Aula has changed. All the answers say is replaced, but how they
 are built, so that they can be shared in public: every value gets another of the same length and
 kinds of characters, the same one wherever it is and for as long as the key is the same, so that
 what belongs together still does.
