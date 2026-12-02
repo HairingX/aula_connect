@@ -110,6 +110,7 @@ class AulaMessageThreadParser(AulaParser):
             is_archived = data.get("isArchived") == True,
             is_thread_or_subscription_deleted = data.get("isThreadOrSubscriptionDeleted") == True,
             latest_message = AulaMessageThreadParser.parse_message_preview(data.get("latestMessage")),
+            last_read_message_id = str(data.get("lastReadMessageId") or "") or None,
             marked = data.get("marked") == True,
             muted = data.get("muted") == True,
             read = data.get("read") == True,

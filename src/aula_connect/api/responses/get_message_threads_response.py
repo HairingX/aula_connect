@@ -40,6 +40,7 @@ class AulaThreadData(TypedDict):
     institutionCode: str
     isArchived: bool
     isThreadOrSubscriptionDeleted: bool
+    lastReadMessageId: NotRequired[str|None]
     latestMessage: AulaThreadLatestMessageData
     marked: bool
     muted: bool

@@ -192,6 +192,14 @@ def test_the_children_a_thread_regards_are_read() -> None:
     assert [(child.display_name, child.profile_id) for child in children] == [("Alma Example", 101)]
 
 
+@pytest.mark.parametrize(("last_read", "read"), [("m7", "m7"), (7, "7"), ("", None), (None, None)])
+def test_the_newest_message_a_thread_was_read_to_is_read(last_read: object, read: str | None) -> None:
+    latest = {"id": "m7", "sendDateTime": "2027-01-05T08:00:00+00:00"}
+    data = {"id": 1, "creator": CONTACT, "latestMessage": latest, "startedTime": "2027-01-05T08:00:00+00:00"}
+    thread = AulaMessageThreadParser.parse_message_thread(cast(Any, {**data, "lastReadMessageId": last_read}))
+    assert thread is not None and thread.last_read_message_id == read
+
+
 def test_messages_aula_leaves_out_read_as_none() -> None:
     assert AulaMessageThreadParser.parse_messages_response(None) == []
     assert AulaMessageThreadParser.parse_messages(None) == []

@@ -75,3 +75,5 @@ class AulaMessageThread:
     subject: str
     creator: Optional[AulaThreadRecipient|None] = None
     latest_message: Optional[AulaMessagePreview|None] = None
+    last_read_message_id: str | None = None
+    """The newest message the user has read, by the thread's own read mark; None where none."""

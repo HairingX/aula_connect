@@ -21,6 +21,8 @@ Read this before assuming anything about how Aula behaves, and add every new fin
 | Finding | Date | Source | Status |
 | --- | --- | --- | --- |
 | A thread has its own read mark (`read`, `lastReadMessageId`). "Markér som ulæst" sets it with `messaging.updateSubscriptionStatus`, after which the web app reads the notifications again. | 2026-12-01 | web app | proven |
+| Each thread in `messaging.getThreads` carries `lastReadMessageId`, the newest message the guardian has read. Aula's web app opens a thread at its newest message and draws a line saying "Ulæst" under that message, where it is not the newest; with more than 4 unread messages out of sight, a banner takes the reader up to the line. | 2026-12-02 | web app (`firstUnreadMessage`, `unreadFromHere`); diagnostics, the field in the answers | proven |
+| Whether reading a thread's messages (`messaging.getMessagesForThread`) moves its read mark is not known. | 2026-12-02 | – | open |
 | Marking a thread unread makes Aula add a `NewMessagePrivateInbox` notification for it, though no message came. | 2026-12-01 | diagnostics, before and after | proven |
 | A notification of a message carries the message's text (`messageText`) and its sender's name. | 2026-11-27 | diagnostics | proven |
 
