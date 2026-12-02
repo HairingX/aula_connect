@@ -1277,6 +1277,9 @@
   "data[].invitedGroups": [
    "list"
   ],
+  "data[].isRecurringException": [
+   "bool"
+  ],
   "data[].lesson": [
    "null"
   ],
@@ -1438,6 +1441,9 @@
   ],
   "data[].invitedGroups[].uniGroupType": [
    "str"
+  ],
+  "data[].isRecurringException": [
+   "bool"
   ],
   "data[].lesson": [
    "object"
@@ -2528,6 +2534,60 @@
   ],
   "data.tags": [
    "list"
+  ],
+  "data.tags[]": [
+   "object"
+  ],
+  "data.tags[].id": [
+   "int"
+  ],
+  "data.tags[].institutionCode": [
+   "str"
+  ],
+  "data.tags[].institutionName": [
+   "str"
+  ],
+  "data.tags[].institutionRole": [
+   "str"
+  ],
+  "data.tags[].mainGroup": [
+   "null"
+  ],
+  "data.tags[].metadata": [
+   "str"
+  ],
+  "data.tags[].name": [
+   "str"
+  ],
+  "data.tags[].profileId": [
+   "int"
+  ],
+  "data.tags[].profilePicture": [
+   "object"
+  ],
+  "data.tags[].profilePicture.bucket": [
+   "str"
+  ],
+  "data.tags[].profilePicture.id": [
+   "int"
+  ],
+  "data.tags[].profilePicture.isImageScalingPending": [
+   "bool"
+  ],
+  "data.tags[].profilePicture.key": [
+   "str"
+  ],
+  "data.tags[].profilePicture.scanningStatus": [
+   "str"
+  ],
+  "data.tags[].profilePicture.url": [
+   "str"
+  ],
+  "data.tags[].role": [
+   "str"
+  ],
+  "data.tags[].shortName": [
+   "str"
   ],
   "data.thumbnailUrl": [
    "str"
@@ -4471,7 +4531,8 @@
    "bool"
   ],
   "data.posts[].attachments[].media.description": [
-   "null"
+   "null",
+   "str"
   ],
   "data.posts[].attachments[].media.duration": [
    "null"
@@ -4588,7 +4649,8 @@
    "str"
   ],
   "data.posts[].attachments[].media.title": [
-   "null"
+   "null",
+   "str"
   ],
   "data.posts[].attachments[].name": [
    "str"
@@ -6163,7 +6225,41 @@
    "null"
   ],
   "data.presenceWeekTemplates[].dayTemplates[].vacation": [
+   "null",
+   "object"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.createdDateTime": [
+   "str"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.creatorInstProfileId": [
+   "int"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.creatorName": [
+   "str"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.description": [
    "null"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.endDateTime": [
+   "str"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.id": [
+   "int"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.isAllDayEvent": [
+   "bool"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.isDeleted": [
+   "bool"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.startDateTime": [
+   "str"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.title": [
+   "str"
+  ],
+  "data.presenceWeekTemplates[].dayTemplates[].vacation.type": [
+   "str"
   ],
   "data.presenceWeekTemplates[].institutionProfile": [
    "object"
@@ -8577,6 +8673,9 @@
   ],
   "data[].invitedGroups[].uniGroupType": [
    "str"
+  ],
+  "data[].isRecurringException": [
+   "bool"
   ],
   "data[].lesson": [
    "null",

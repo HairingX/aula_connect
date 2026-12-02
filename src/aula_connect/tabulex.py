@@ -25,6 +25,9 @@ from .widget_probe import NOT_FOLLOWED, app_headers, log_in
 _LOGGER = logging.getLogger(__name__)
 
 PORTAL = "https://foraeldre.tabulex.net"
+
+API = "/api/"
+"""Where the portal's answers are, apart from Aula's."""
 """The parent portal, where the login from Aula ends."""
 SICK = "Sygdom"
 """The reason Tabulex gives an absence for sickness."""
@@ -235,21 +238,21 @@ class TabulexClient:
 
     async def children(self) -> list[TabulexChild]:
         """The children the guardian has access to in Tabulex."""
-        children = parse_children(await self._get("the children", "/api/PersonsAdgangTilBoern"))
+        children = parse_children(await self._get("the children", f"{API}PersonsAdgangTilBoern"))
         self._cprs.update(child.cpr for child in children)
         return children
 
     async def today(self, child: TabulexChild) -> TabulexDay | None:
         """What Tabulex has of the child's absence today."""
-        return parse_day(await self._get("today's absence", f"/api/Fravaer/Idag/{child.cpr}"))
+        return parse_day(await self._get("today's absence", f"{API}Fravaer/Idag/{child.cpr}"))
 
     async def tomorrow(self, child: TabulexChild) -> TabulexDay | None:
         """What Tabulex has of the child's absence tomorrow."""
-        return parse_day(await self._get("tomorrow's absence", f"/api/Fravaer/Imorgen/{child.cpr}"))
+        return parse_day(await self._get("tomorrow's absence", f"{API}Fravaer/Imorgen/{child.cpr}"))
 
     async def school_days(self, child: TabulexChild) -> list[TabulexSchoolDay]:
         """Whether each day of the child's week in Tabulex is a school day."""
-        return parse_school_days(await self._get("the school days", f"/api/Fravaer/skoledage/{child.cpr}"))
+        return parse_school_days(await self._get("the school days", f"{API}Fravaer/skoledage/{child.cpr}"))
 
     async def report_sick_today(self, child: TabulexChild) -> None:
         """Report the child sick today, once: never sent again, and it cannot be taken back.

@@ -15,6 +15,7 @@ from importlib.resources import files
 from typing import Any, cast
 
 from .pseudonym import shapes
+from .tabulex import API as TABULEX_API
 
 Shape = Mapping[str, list[str]]
 """The types at each place of an answer, by the place, such as "data[].id"."""
@@ -81,12 +82,13 @@ def _parent(at: str) -> str:
 def merged(reference: Mapping[str, Shape], answers: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, list[str]]]:
     """`reference` with the shape of each of `answers` added, as `responses` lists them.
 
-    Only an answer of status 200 is added, by its method and endpoint, where they name no id.
+    Only an answer of status 200 is added, by its method and endpoint, where they name no id;
+    none of the Tabulex portal's, which the client does not hold to the known shapes.
     """
     result = {request: {at: set(types) for at, types in shape.items()} for request, shape in reference.items()}
     for answer in answers:
         request = f"{answer['method']} {answer['endpoint']}"
-        if answer.get("status") != 200 or not _named(request):
+        if answer.get("status") != 200 or not _named(request) or str(answer["endpoint"]).startswith(TABULEX_API):
             continue
         shape = result.setdefault(request, {})
         for at, types in shapes(answer.get("response")).items():

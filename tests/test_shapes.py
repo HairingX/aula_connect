@@ -54,11 +54,12 @@ def test_a_request_with_no_known_shape_tells_nothing() -> None:
     assert unknown("GET calendar.getNothing", {"anything": 1}) == []
 
 
-def test_the_answers_of_diagnostics_are_added_to_a_reference_but_a_failure() -> None:
+def test_the_answers_of_diagnostics_are_added_to_a_reference_but_a_failure_and_the_tabulex_portal_s() -> None:
     answers = [
         {"method": "GET", "endpoint": "calendar.getNothing", "status": 200, "response": {"data": [1]}},
         {"method": "GET", "endpoint": "calendar.getNothing", "status": 200, "response": {"data": [None]}},
         {"method": "GET", "endpoint": "calendar.getFailure", "status": 404, "response": {"status": {"code": 10}}},
+        {"method": "GET", "endpoint": "/api/PersonsAdgangTilBoern", "status": 200, "response": [{"Fornavn": "x"}]},
     ]
     assert merged({"GET x.getY": {".": ["object"]}}, answers) == {
         "GET calendar.getNothing": {".": ["object"], "data": ["list"], "data[]": ["int", "null"]},
