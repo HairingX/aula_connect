@@ -711,6 +711,7 @@ class SimulatedAulaApi:
                 | "calendar.respondToVacationRegistrationRequest"
                 | "messaging.reply"
                 | "messaging.setLastReadMessage"
+                | "messaging.updateSubscriptionStatus"
                 | "Notifications.deleteNotifications"
                 | "notifications.deleteBadgeNotificationByModule"
             ):
@@ -912,6 +913,8 @@ class SimulatedAulaApi:
                 return self._ok(None)
             case "messaging.setLastReadMessage":
                 return self._read_to(body)
+            case "messaging.updateSubscriptionStatus":
+                return self._subscription_status(body)
             case _:
                 return self._reply(body)
 
@@ -953,6 +956,15 @@ class SimulatedAulaApi:
             return self._refused()
         thread["read"] = True
         thread["lastReadMessageId"] = str(body["messageId"])
+        return self._ok(None)
+
+    def _subscription_status(self, body: dict[str, Any]) -> web.Response:
+        ids = body.get("subscriptionIds")
+        found = [thread for thread in self.threads if isinstance(ids, list) and thread.get("subscriptionId") in cast(list[object], ids)]
+        if set(body) != {"subscriptionIds", "status"} or body["status"] not in ("Read", "Unread") or not found:
+            return self._refused()
+        for thread in found:
+            thread["read"] = body["status"] == "Read"
         return self._ok(None)
 
     def _reply(self, body: dict[str, Any]) -> web.Response:

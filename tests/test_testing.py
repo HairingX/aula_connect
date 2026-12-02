@@ -138,13 +138,17 @@ WRITE_REFUSALS: list[tuple[str, object]] = [
     ("messaging.reply", {**REPLY, "message": {"text": "x" * 6601, "attachmentIds": []}}),
     ("messaging.reply", {**REPLY, "message": {"text": "<br>" * 2500, "attachmentIds": []}}),
     ("messaging.reply", {**REPLY, "sensitive": False}),
+    ("messaging.updateSubscriptionStatus", {"subscriptionIds": [70], "status": "Unread", "x": 1}),
+    ("messaging.updateSubscriptionStatus", {"subscriptionIds": [70], "status": "unread"}),
+    ("messaging.updateSubscriptionStatus", {"subscriptionIds": [71], "status": "Unread"}),
+    ("messaging.updateSubscriptionStatus", {"subscriptionIds": 70, "status": "Unread"}),
 ]
 
 
 def _simulated(aula: SimulatedAulaApi) -> None:
     aula.vacation_requests = [REQUEST]
     aula.vacations = [{"vacationId": 9001, "startDate": MONDAY, "endDate": MONDAY, "isEditable": True, "childIds": [11]}]
-    aula.threads = [{"id": 7}]
+    aula.threads = [{"id": 7, "subscriptionId": 70}]
 
 
 @pytest.mark.parametrize(("method", "body"), WRITE_REFUSALS)

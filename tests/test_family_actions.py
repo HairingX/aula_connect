@@ -86,6 +86,7 @@ WRITES = {
     "calendar.deleteEvent",
     "calendar.respondToVacationRegistrationRequest",
     "messaging.reply",
+    "messaging.updateSubscriptionStatus",
 }
 
 
@@ -502,6 +503,28 @@ def test_a_thread_with_nothing_to_read_is_not_marked_and_a_sensitive_one_is_not_
 
     _, aula, _ = _run(arrange, act)
     assert _written(aula) == []
+
+
+def test_a_thread_is_marked_unread_by_its_subscription_as_aula_s_portal_does() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads = [
+            {**_thread(7, [101], "2026-12-01T08:00:00+00:00"), "read": True, "subscriptionId": 70},
+            {**_thread(8, [101], "2026-12-01T08:00:00+00:00"), "read": True},
+            {**_thread(9, [101], "2026-12-01T08:00:00+00:00"), "sensitive": True, "subscriptionId": 90},
+        ]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        thread, unsubscribed, sensitive = await client.get_message_threads()
+        marked = await client.mark_thread_unread(thread)
+        nothing = await client.mark_thread_unread(unsubscribed)
+        with pytest.raises(PermissionError):
+            await client.mark_thread_unread(sensitive)
+        after, _, _ = await client.get_message_threads()
+        return thread, marked, nothing, after
+
+    (thread, marked, nothing, after), aula, _ = _run(arrange, act)
+    assert (thread.subscription_id, thread.read, marked, nothing, after.read) == (70, True, True, False, False)
+    assert _written(aula) == ["messaging.updateSubscriptionStatus"]
 
 
 def test_a_reply_tells_the_id_of_the_message_sent_and_the_thread_is_marked_read_to_it() -> None:

@@ -101,3 +101,6 @@ class AulaMessageThread:
     latest_message: Optional[AulaMessagePreview|None] = None
     last_read_message_id: str | None = None
     """The newest message the user has read, by the thread's own read mark; None where none."""
+    subscription_id: int | None = None
+    """The user's subscription to the thread, which its read mark belongs to; None where Aula
+    sends none."""

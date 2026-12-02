@@ -1200,6 +1200,18 @@ class AulaProxyClient:
         body: Dict[str, Any] = {"threadId": thread_id, "messageId": message_id, "commonInboxId": None, "otpInboxId": None}
         await self._write("messaging.setLastReadMessage", body)
 
+    async def mark_thread_unread(self, thread: AulaMessageThread) -> bool:
+        """Tell Aula the user has not read `thread`, as "Markér som ulæst" in Aula's portal does;
+        whether it was sent, which it is not for a thread Aula told no subscription of.
+
+        Raises:
+            PermissionError: The thread is sensitive, to be read in Aula only.
+        """
+        if thread.sensitive: raise PermissionError("Use Aula to read this message.")
+        if thread.subscription_id is None: return False
+        await self._write("messaging.updateSubscriptionStatus", {"subscriptionIds": [thread.subscription_id], "status": "Unread"})
+        return True
+
     async def mark_thread_read(self, thread: AulaMessageThread) -> str | None:
         """Tell Aula the user has read `thread` to its newest message, as opening it in Aula's
         portal does; that message's id, or None where the newest page has none to read and

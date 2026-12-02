@@ -50,6 +50,7 @@ class AulaThreadData(TypedDict):
     sensitive: bool
     startedTime: str
     subject: str
+    subscriptionId: NotRequired[int|None]
 
 class AulaThreadsData(TypedDict):
     """A page of threads."""

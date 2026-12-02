@@ -758,6 +758,12 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.mark_thread_read(thread)
 
+    async def mark_thread_unread(self, thread: AulaMessageThread) -> bool:
+        """Tell Aula the user has not read a thread not marked sensitive; see
+        `AulaProxyClient.mark_thread_unread`."""
+        await self._ensure_valid_token()
+        return await self._proxy.mark_thread_unread(thread)
+
     async def reply(self, thread_id: int, text: str) -> str | None:
         """Send plain `text` to everyone still in a thread; the id of the message sent, where Aula
         tells it. See `AulaProxyClient.reply`."""
