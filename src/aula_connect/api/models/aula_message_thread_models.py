@@ -1,6 +1,6 @@
 """Aula's message threads and their messages."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from typing import List, Optional
@@ -31,6 +31,29 @@ class AulaMessageText:
     """The text of a message."""
     html: str
 
+class AulaAttachmentKind(StrEnum):
+    """What is attached to a message."""
+    FILE = "file"
+    MEDIA = "media"
+    """A picture or a video."""
+    LINK = "link"
+    """A link to a file elsewhere, such as OneDrive or Google Drive."""
+    DOCUMENT = "document"
+    """A document of Aula's own documents, opened in Aula alone."""
+
+
+@dataclass
+class AulaMessageAttachment:
+    """What is attached to a message."""
+    name: str
+    kind: AulaAttachmentKind
+    url: str | None
+    """Where it opens, for a while, as Aula's links to files expire; None for a document, and
+    for one Aula does not have available."""
+    thumbnail_url: str | None = None
+    """A small picture of a picture or a video."""
+
+
 @dataclass
 class AulaMessage:
     """A message of a thread."""
@@ -42,6 +65,7 @@ class AulaMessage:
     recipients: Optional[List[AulaThreadRecipient]|None] = None
     sender: Optional[AulaThreadRecipient|None] = None
     text: Optional[AulaMessageText|None] = None
+    attachments: List[AulaMessageAttachment] = field(default_factory=lambda: list[AulaMessageAttachment]())
 
 @dataclass
 class AulaMessagePreview:

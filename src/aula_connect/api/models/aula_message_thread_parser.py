@@ -6,7 +6,7 @@ from ..responses.get_messages_for_thread_response import *
 from ..responses.get_message_threads_response import *
 from ..utils.list_utils import list_without_none
 
-from .aula_message_thread_models import AulaMessage, AulaMessagePreview, AulaMessageText, AulaMessageThread, AulaThreadRecipient, AulaThreadRegardingChild
+from .aula_message_thread_models import AulaAttachmentKind, AulaMessage, AulaMessageAttachment, AulaMessagePreview, AulaMessageText, AulaMessageThread, AulaThreadRecipient, AulaThreadRegardingChild
 from .aula_parser import AulaParser
 
 class AulaMessageThreadParser(AulaParser):
@@ -72,8 +72,33 @@ class AulaMessageThreadParser(AulaParser):
             send_datetime = AulaMessageThreadParser._parse_datetime(data.get("sendDateTime"), fix_timezone=False),
             sender = AulaMessageThreadParser.parse_message_contact(data.get("sender")),
             text = AulaMessageThreadParser.parse_message_text(data.get("text")),
+            attachments = list_without_none(map(AulaMessageThreadParser.parse_attachment, data.get("attachments") or [])),
         )
         return result
+
+    @staticmethod
+    def parse_attachment(data: AulaMessageAttachmentData) -> AulaMessageAttachment | None:
+        """What is attached to a message, with where it opens only while Aula has it available,
+        as Aula's web app opens it; None for a document deleted, or one of no kind known."""
+        parse = AulaMessageThreadParser
+        available = data.get("status") == "available"
+        media, file, link, document = data.get("media"), data.get("file"), data.get("link"), data.get("document")
+        if media:
+            kind, url = AulaAttachmentKind.MEDIA, (media.get("file") or {}).get("url")
+        elif file:
+            kind, url = AulaAttachmentKind.FILE, file.get("url")
+        elif link:
+            kind, url = AulaAttachmentKind.LINK, link.get("url")
+        elif document is not None and document.get("isDeleted") is not True:
+            kind, url = AulaAttachmentKind.DOCUMENT, None
+        else:
+            return None
+        return AulaMessageAttachment(
+            name=parse._parse_str(data.get("name") or (file or (media or {}).get("file") or {}).get("name")),
+            kind=kind,
+            url=(url or None) if available else None,
+            thumbnail_url=(media.get("largeThumbnailUrl") or media.get("thumbnailUrl") or None) if media else None,
+        )
 
     @staticmethod
     def parse_message_preview(data: AulaThreadLatestMessageData | None) -> AulaMessagePreview | None:

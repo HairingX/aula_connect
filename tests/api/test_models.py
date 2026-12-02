@@ -185,6 +185,43 @@ def test_aula_s_own_messages_without_a_sender_are_left_out_and_the_thread_read()
     assert [message.id for message in parsed] == ["m1"]
 
 
+def test_what_is_attached_to_a_message_opens_only_while_aula_has_it_available() -> None:
+    file = {"name": "Brev.pdf", "status": "available", "file": {"name": "Brev.pdf", "url": "https://files.example/brev"}}
+    picture = {
+        "name": None,
+        "status": "available",
+        "media": {"thumbnailUrl": "https://files.example/small", "largeThumbnailUrl": "https://files.example/large", "file": {"name": "Tur.jpg", "url": "https://files.example/tur"}},
+    }
+    small = {"name": "Lille.jpg", "status": "available", "media": {"thumbnailUrl": "https://files.example/s", "file": None}}
+    link = {"name": "Plan", "status": "available", "link": {"url": "https://drive.example/plan", "service": "OneDrive"}}
+    pending = {"name": "Video.mp4", "status": "pending", "file": {"url": "https://files.example/video"}}
+    document = {"name": "Referat", "status": "available", "document": {"isDeleted": False}}
+    deleted = {"name": "Gammelt", "status": "available", "document": {"isDeleted": True}}
+    unknown = {"name": "Andet", "status": "available"}
+    message = {
+        "id": "m1",
+        "messageType": "Message",
+        "sendDateTime": "2027-01-05T08:00:00+00:00",
+        "sender": CONTACT,
+        "attachments": [file, picture, small, link, pending, document, deleted, unknown],
+    }
+    [parsed] = AulaMessageThreadParser.parse_messages_response(cast(Any, {"data": {"messages": [message]}}))
+    assert [(item.name, str(item.kind), item.url, item.thumbnail_url) for item in parsed.attachments] == [
+        ("Brev.pdf", "file", "https://files.example/brev", None),
+        ("Tur.jpg", "media", "https://files.example/tur", "https://files.example/large"),
+        ("Lille.jpg", "media", None, "https://files.example/s"),
+        ("Plan", "link", "https://drive.example/plan", None),
+        ("Video.mp4", "file", None, None),
+        ("Referat", "document", None, None),
+    ]
+
+
+def test_a_message_without_attachments_has_none() -> None:
+    message = {"id": "m1", "messageType": "Message", "sendDateTime": "2027-01-05T08:00:00+00:00", "sender": CONTACT, "attachments": None}
+    [parsed] = AulaMessageThreadParser.parse_messages_response(cast(Any, {"data": {"messages": [message]}}))
+    assert parsed.attachments == []
+
+
 def test_the_children_a_thread_regards_are_read() -> None:
     children = AulaMessageThreadParser.parse_message_thread_regarding_children(
         cast(Any, [{"displayName": "Alma Example", "profileId": 101, "shortName": "AE"}])
