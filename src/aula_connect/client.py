@@ -44,6 +44,7 @@ from .api.module import (
     AulaMessage,
     AulaLoginData,
     AulaMessageThread,
+    AulaMessageThreadPage,
     AulaProfile,
     AulaProxyClient,
     AulaWeeklyNewsletter,
@@ -479,6 +480,12 @@ class AulaClient:
         """The newest page of the user's message threads."""
         await self._ensure_valid_token()
         return await self._proxy.get_message_threads()
+
+    async def get_message_thread_page(self, page: int) -> AulaMessageThreadPage:
+        """The `page`th page of the user's message threads, counted from 0, the newest first, and
+        whether more follow it."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_message_thread_page(page)
 
     async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
         """A thread of the user's by its id, from beyond the newest page too; see

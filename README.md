@@ -133,7 +133,10 @@ not send is refused with `ValueError`, before anything is sent.
   read 20 at a time as Aula's portal does. They hold other families' personal data: what reads
   them keeps them no longer than it shows them.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
-  `threads_about(child)` those about the child, the newest first; `find_thread(thread_id)` a
+  `threads_about(child)` those about the child, the newest first;
+  `get_message_thread_page(page)` the page of threads by its number, 0 the newest, with `more`
+  saying whether Aula has more after it, as Aula's portal reads on when its list is scrolled to
+  the bottom; `find_thread(thread_id)` a
   thread by its id from further back too, the list read a page at a time as Aula's portal does; `get_messages(thread)` a
   thread's newest page of messages, each sender with their role (`employee`, `guardian` or
   `child`) - a thread marked sensitive is never read, as Aula asks for it to be read in Aula
@@ -253,7 +256,8 @@ or a `body` that name a method or a token.
 `SimulatedAulaLogin` answers the whole login chain - Aula's OAuth, UniLogin, NemLog-in and a
 simulated MitID - and `SimulatedAulaApi` Aula's API and its widgets, with the data a test gives
 it, and keeps what the writes above change, refusing a body Aula's portal would not send as Aula
-does, with HTTP 400 and code 40. `SimulatedTabulex` answers IST's and Tabulex's login chain,
+does, with HTTP 400 and code 40; it lists the threads a page of `threads_per_page` at a time,
+each page saying whether more follow. `SimulatedTabulex` answers IST's and Tabulex's login chain,
 the portal's API and another widget's service under made-up host names, reached through its own
 `session()` only. Each checks the cookies, tokens and proofs the real one checks, and takes a
 `mitid_connect.testing.Network` that gives each answer a latency and fails a share of them, for

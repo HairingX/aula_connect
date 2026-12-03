@@ -39,6 +39,7 @@ from .aula_message_thread_models import (
     AulaMessage,
     AulaMessageText,
     AulaMessageThread,
+    AulaMessageThreadPage,
     AulaThreadRecipient,
     AulaThreadRegardingChild,
 )
@@ -171,6 +172,7 @@ __all__ = [
     'AulaMessage',
     'AulaMessageText',
     'AulaMessageThread',
+    'AulaMessageThreadPage',
     'AulaThreadRecipient',
     'AulaThreadRegardingChild',
     #notification

@@ -104,3 +104,10 @@ class AulaMessageThread:
     subscription_id: int | None = None
     """The user's subscription to the thread, which its read mark belongs to; None where Aula
     sends none."""
+
+
+@dataclass
+class AulaMessageThreadPage:
+    """A page of the user's threads, the newest first, and whether Aula has more after it."""
+    threads: List[AulaMessageThread]
+    more: bool

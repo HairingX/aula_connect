@@ -16,6 +16,7 @@ from .models.module import (
     AulaMessage,
     AulaMessageText,
     AulaMessageThread,
+    AulaMessageThreadPage,
     AulaThreadRecipient,
     AulaThreadRegardingChild,
     AulaChildProfile,
@@ -108,6 +109,7 @@ __all__ = [
     'AulaMessage',
     'AulaMessageText',
     'AulaMessageThread',
+    'AulaMessageThreadPage',
     'AulaThreadRecipient',
     'AulaThreadRegardingChild',
 

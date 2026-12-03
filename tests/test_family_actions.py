@@ -458,6 +458,26 @@ def test_a_thread_is_found_by_its_id_a_page_at_a_time_as_far_as_asked() -> None:
     assert "messaging.getMessagesForThread" not in aula.requests
 
 
+def test_the_threads_are_read_a_page_at_a_time_by_its_number_each_saying_whether_more_follow() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads_per_page = 2
+        aula.threads = [_thread(n, [101], "2026-12-01T08:00:00+00:00") for n in range(1, 6)]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return [await client.get_message_thread_page(page) for page in range(4)]
+
+    pages, aula, _ = _run(arrange, act)
+    assert [([thread.id for thread in page.threads], page.more) for page in pages] == [
+        ([1, 2], True),
+        ([3, 4], True),
+        ([5], False),
+        ([], False),
+    ]
+    assert [child.profile_id for child in pages[1].threads[0].regarding_children] == [101]
+    assert aula.requests.count("messaging.getThreads") == 4
+    assert _written(aula) == []
+
+
 def _sender(name: str, role: str, profile: int) -> dict[str, object]:
     return {"answerDirectlyName": name, "fullName": name, "metadata": "", "mailBoxOwner": {"id": profile, "portalRole": role}}
 
