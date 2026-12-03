@@ -10,6 +10,7 @@ test of a login exercises how the client carries its session, not only its reque
 from __future__ import annotations
 
 import base64
+import copy
 import datetime
 import hashlib
 import itertools
@@ -456,6 +457,8 @@ class SimulatedAulaApi:
         """The names saved as ones who may fetch the child, in Aula's fields: "id", "pickupName" and "uniStudentId"."""
         self.go_home_with: list[dict[str, object]] = [{"fullName": "Bo Sample", "mainGroup": "3A"}]
         """The children the child may go home with, in Aula's fields."""
+        self.declined_meetings: set[tuple[int, int]] = set()
+        """The meetings declined for a child, by the event's id and the child's institution profile id."""
         self._ids = itertools.count(9001)
         self.widget_tokens: set[str] = set()
         self.widget_token_lifetime = 3600.0
@@ -699,11 +702,11 @@ class SimulatedAulaApi:
                 return self._ok([{**self._EVENT, **event} for event in self.events])
             case "calendar.getEventById":
                 event_id = request.query.get("eventId", "")
-                found = [event for event in self.events if str(event.get("id")) == event_id]
-                if not found:
-                    return web.json_response({"status": {"code": 40, "message": ""}, "data": None}, status=400)
-                listed = {name: value for name, value in found[0].items() if name not in self._LISTED_ONLY}
-                return self._ok({**self._DETAIL, **listed, **self.event_details.get(int(event_id), {})})
+                occurrence = request.query.get("occurrenceDateTime")
+                detail = self._event(int(event_id)) if event_id.isdigit() else None
+                if detail is None or (occurrence is not None and _day(occurrence) is None):
+                    return self._refused()
+                return self._ok(detail)
             case "calendar.getBirthdayEventsForInstitutions":
                 return self._ok(self.birthdays)
             case "aulaToken.getAulaToken":
@@ -738,6 +741,10 @@ class SimulatedAulaApi:
                 | "presence.deleteRepeatingPresenceTemplate"
                 | "presence.savePickupNames"
                 | "presence.deletePickupResponsible"
+                | "calendar.respondToSimpleEvent"
+                | "calendar.respondToTimeSlotEvent"
+                | "calendar.updateResponseToTimeSlotEvent"
+                | "calendar.removeBlockingOrResponseToTimeSlot"
             ):
                 try:
                     body: object = await request.json()
@@ -943,6 +950,13 @@ class SimulatedAulaApi:
                 | "presence.deletePickupResponsible"
             ):
                 return self._plan_write(method, body)
+            case (
+                "calendar.respondToSimpleEvent"
+                | "calendar.respondToTimeSlotEvent"
+                | "calendar.updateResponseToTimeSlotEvent"
+                | "calendar.removeBlockingOrResponseToTimeSlot"
+            ):
+                return self._event_write(method, body)
             case "messaging.setLastReadMessage":
                 return self._read_to(body)
             case "messaging.updateSubscriptionStatus":
@@ -1156,6 +1170,124 @@ class SimulatedAulaApi:
                 if not found:
                     return self._refused()
                 self.pickup_suggestions.remove(found[0])
+        return self._ok(None)
+
+    def _event(self, event_id: int) -> dict[str, object] | None:
+        """The event `event_id` as Aula tells it alone, a copy of its own to change; None where it has none."""
+        found = [event for event in self.events if event.get("id") == event_id]
+        if not found:
+            return None
+        listed = {name: value for name, value in found[0].items() if name not in self._LISTED_ONLY}
+        return copy.deepcopy({**self._DETAIL, **listed, **self.event_details.get(event_id, {})})
+
+    @staticmethod
+    def _count(value: object) -> bool:
+        """Whether `value` is none, or a number of participants Aula's portal lets a guardian choose."""
+        return value is None or (type(value) is int and 0 <= value <= 20)
+
+    @staticmethod
+    def _concerning(answer: dict[str, Any]) -> object:
+        """The institution profile id of the child a meeting's answer is for; None where it names none."""
+        profile: object = answer.get("concerningProfile")
+        return cast(dict[str, Any], profile).get("id") if isinstance(profile, dict) else None
+
+    @staticmethod
+    def _taken() -> web.Response:
+        """Aula's answer to a meeting's time that was taken meanwhile."""
+        return web.json_response({"status": {"code": 409, "message": "Conflict"}, "data": None}, status=409)
+
+    def _event_write(self, method: str, body: dict[str, Any]) -> web.Response:
+        """Answer an invitation, or book, move or decline a meeting's time for the child, where the
+        body is the one Aula's portal sends for the guardian and the event lets it be done."""
+        event_id: object = body.get("eventId")
+        event = self._event(event_id) if type(event_id) is int else None
+        if event is None or event.get("isDeadlineExceeded"):
+            return self._refused()
+        invitees = cast(list[dict[str, Any]], event["invitees"])
+        own = next((row for row in invitees if row["instProfile"].get("id") == self.institution["id"]), None)
+        if method == "calendar.respondToSimpleEvent":
+            return self._event_answer(cast(int, event_id), event, own, body)
+        time_slot: object = event.get("timeSlot")
+        removal = method == "calendar.removeBlockingOrResponseToTimeSlot"
+        child_key = "concerningInstitutionProfileId" if removal else "concerningInstProfileId"
+        child = self.child["id"]
+        if not isinstance(time_slot, dict) or own is None or own["instProfile"].get("role") == "child":
+            return self._refused()
+        if set(body) != {"eventId", "timeSlotId", "timeSlotIndex", child_key} or body[child_key] != child:
+            return self._refused()
+        if (event_id, child) in self.declined_meetings or not any(row["instProfile"].get("id") == child for row in invitees):
+            return self._refused()
+        slots = cast(list[dict[str, Any]], cast(dict[str, Any], time_slot)["timeSlots"])
+        slot = next((slot for slot in slots if slot.get("id") == body["timeSlotId"]), None)
+        index: object = body["timeSlotIndex"]
+        if slot is None or type(index) is not int or not 0 <= index < len(slot["timeSlotIndexes"]):
+            return self._refused()
+        mine = [
+            (found, answer) for found in slots for answer in cast(list[dict[str, Any]], found["answers"])
+            if self._concerning(answer) == child
+        ]
+        if removal:
+            if [(found["id"], answer["selectedTimeSlotIndex"]) for found, answer in mine] != [(slot["id"], index)]:
+                return self._refused()
+            self.declined_meetings.add((cast(int, event_id), cast(int, child)))
+        else:
+            if bool(mine) != (method == "calendar.updateResponseToTimeSlotEvent"):
+                return self._refused()
+            here = [answer for answer in cast(list[dict[str, Any]], slot["answers"]) if answer.get("selectedTimeSlotIndex") == index]
+            taken = {self._concerning(answer) or f"answer {answer.get('id')}" for answer in here}
+            if len(taken) >= (cast(dict[str, Any], time_slot).get("numberOfParticipantsPerTimeSlot") or 1):
+                return self._taken()
+        for found, answer in mine:
+            found["answers"].remove(answer)
+        if not removal:
+            guardian = {"id": self.institution["id"], "profileId": self.guardian["profileId"], "fullName": self.guardian["displayName"], "role": "guardian"}
+            concerning = {"id": child, "profileId": self.child["profileId"], "fullName": self.child["name"], "role": "child"}
+            slot["answers"].append(
+                {
+                    "id": next(self._ids),
+                    "selectedTimeSlotIndex": index,
+                    "concerningProfile": concerning,
+                    "instProfile": guardian,
+                    "canRemoveBlockingOrResponseForTimeSlot": False,
+                }
+            )
+        self.event_details[cast(int, event_id)] = {**self.event_details.get(cast(int, event_id), {}), "timeSlot": time_slot}
+        return self._ok(None)
+
+    def _event_answer(self, event_id: int, event: dict[str, object], own: dict[str, Any] | None, body: dict[str, Any]) -> web.Response:
+        """Answer the guardian's invitation to a simple event, where the body is the one Aula's portal sends."""
+        keys = {"eventId", "responseType", "occurrenceDateTime", "numberOfAdultParticipants", "numberOfChildParticipants", "activeGroupHomeId"}
+        if set(body) != keys or own is None or event.get("timeSlot") is not None or body["activeGroupHomeId"] is not None:
+            return self._refused()
+        answer, occurrence = body["responseType"], body["occurrenceDateTime"]
+        repeating = event.get("repeating") is not None
+        if answer not in ("accepted", "declined"):
+            return self._refused()
+        if (occurrence is not None and (not repeating or _day(occurrence) is None)) or (occurrence is None and repeating and event.get("canAnswerForSeries") is not True):
+            return self._refused()
+        adults, children = body["numberOfAdultParticipants"], body["numberOfChildParticipants"]
+        if not self._count(adults) or not self._count(children):
+            return self._refused()
+        actual = cast(int | None, event.get("actualNumberOfParticipants")) or 0
+        earlier = (own.get("numberOfAdultParticipants") or 0) + (own.get("numberOfChildParticipants") or 0) if own["responseType"] == "accepted" else 0
+        coming = (adults or 0) + (children or 0) if answer == "accepted" else 0
+        if event.get("doRequestNumberOfParticipants") is not True:
+            if (adults, children) != (None, None):
+                return self._refused()
+        elif answer == "accepted":
+            maximum = cast(int | None, event.get("maximumNumberOfParticipants"))
+            if coming == 0 or (maximum and actual + coming - earlier > maximum):
+                return self._refused()
+        own.update(
+            responseType=answer,
+            responseDateTime=datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+            numberOfAdultParticipants=adults,
+            numberOfChildParticipants=children,
+        )
+        changed: dict[str, object] = {"invitees": event["invitees"]}
+        if event.get("doRequestNumberOfParticipants") is True:
+            changed["actualNumberOfParticipants"] = actual - earlier + coming
+        self.event_details[event_id] = {**self.event_details.get(event_id, {}), **changed}
         return self._ok(None)
 
     def _read_to(self, body: dict[str, Any]) -> web.Response:

@@ -35,6 +35,10 @@ from .aula_event_detail_models import (
     AulaEventBooking,
     AulaEventDetail,
     AulaEventInvitation,
+    AulaEventTime,
+    AulaEventTimeSlot,
+    EVENT_ANSWERS,
+    PARTICIPANTS_MAX,
 )
 from .aula_message_thread_models import (
     AulaMessage,
@@ -182,6 +186,10 @@ __all__ = [
     'AulaEventBooking',
     'AulaEventDetail',
     'AulaEventInvitation',
+    'AulaEventTime',
+    'AulaEventTimeSlot',
+    'EVENT_ANSWERS',
+    'PARTICIPANTS_MAX',
     #message
     'AulaMessage',
     'AulaMessageText',

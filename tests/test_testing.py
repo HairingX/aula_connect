@@ -87,6 +87,12 @@ PLAN: dict[str, object] = {
     "institutionProfileId": 11, "byDate": MONDAY, "presenceActivity": HOME, "comment": None, "repeatPattern": "never", "expiresAt": None,
 }
 SPARE: dict[str, object] = {"startDate": "13:00", "endDate": "14:00", "comment": None}
+SIMPLE: dict[str, object] = {
+    "eventId": 51, "responseType": "accepted", "occurrenceDateTime": None,
+    "numberOfAdultParticipants": 1, "numberOfChildParticipants": 0, "activeGroupHomeId": None,
+}
+TIME: dict[str, object] = {"eventId": 53, "timeSlotId": 61, "timeSlotIndex": 0, "concerningInstProfileId": 11}
+DECLINE: dict[str, object] = {"eventId": 59, "timeSlotId": 61, "timeSlotIndex": 1, "concerningInstitutionProfileId": 11}
 
 WRITE_REFUSALS: list[tuple[str, object]] = [
     ("messaging.setLastReadMessage", {"threadId": 7, "messageId": "m1"}),
@@ -176,6 +182,36 @@ WRITE_REFUSALS: list[tuple[str, object]] = [
     ("presence.savePickupNames", {"uniStudentIds": [11], "pickupName": "x" * 101}),
     ("presence.deletePickupResponsible", {"presencePickupSuggestionId": 902}),
     ("presence.deletePickupResponsible", {"presencePickupSuggestionId": 901, "uniStudentIds": [11]}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": "51"}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 99}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 54}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "x": 1}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 60}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 53}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "activeGroupHomeId": 7}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "responseType": "tentative"}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "occurrenceDateTime": MONDAY}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 52, "occurrenceDateTime": "monday", "numberOfAdultParticipants": None, "numberOfChildParticipants": None}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 52, "numberOfAdultParticipants": None, "numberOfChildParticipants": None}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "eventId": 52, "occurrenceDateTime": MONDAY}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "numberOfAdultParticipants": 21}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "numberOfChildParticipants": True}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "numberOfAdultParticipants": 0}),
+    ("calendar.respondToSimpleEvent", {**SIMPLE, "numberOfAdultParticipants": 2}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "eventId": 51}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "eventId": 55}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "eventId": 56}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "x": 1}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "concerningInstProfileId": 12}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "eventId": 58}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "eventId": 57}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "timeSlotId": 62}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "timeSlotIndex": 2}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "timeSlotIndex": "0"}),
+    ("calendar.respondToTimeSlotEvent", {**TIME, "eventId": 59}),
+    ("calendar.updateResponseToTimeSlotEvent", TIME),
+    ("calendar.removeBlockingOrResponseToTimeSlot", {**DECLINE, "timeSlotIndex": 0}),
+    ("calendar.removeBlockingOrResponseToTimeSlot", {**TIME, "eventId": 59, "timeSlotIndex": 1}),
 ]
 
 
@@ -189,6 +225,35 @@ def _simulated(aula: SimulatedAulaApi) -> None:
         {"id": 802, "byDate": MONDAY, "repeatPattern": "never", "repeatToDate": None},
     ]
     aula.pickup_suggestions = [{"id": 901, "pickupName": "Moster Ida", "uniStudentId": 11}]
+    _events(aula)
+
+
+def _invited(*rows: tuple[int, str]) -> list[dict[str, object]]:
+    return [{"instProfile": {"id": invited, "role": role}, "responseType": "waiting"} for invited, role in rows]
+
+
+def _events(aula: SimulatedAulaApi) -> None:
+    """Invitations and meetings, each of which lets the guardian do one thing less."""
+    times = [{"startTime": "2027-01-07T14:00:00+00:00", "endTime": "2027-01-07T14:20:00+00:00"}] * 2
+    booked = {"id": 1, "selectedTimeSlotIndex": 1, "concerningProfile": {"id": 11}, "instProfile": {"id": 21}}
+    meeting: dict[str, object] = {"invitees": _invited((21, "guardian"), (11, "child"))}
+    details: dict[int, dict[str, object]] = {
+        51: {"invitees": _invited((21, "guardian")), "doRequestNumberOfParticipants": True, "maximumNumberOfParticipants": 10, "actualNumberOfParticipants": 9},
+        52: {"invitees": _invited((21, "guardian")), "repeating": {"pattern": "weekly"}},
+        53: meeting,
+        54: {"invitees": _invited((21, "guardian")), "isDeadlineExceeded": True},
+        55: {"invitees": _invited((11, "child"))},
+        56: {"invitees": _invited((21, "child"), (11, "child"))},
+        57: {"invitees": _invited((21, "guardian"))},
+        58: meeting,
+        59: {**meeting, "timeSlot": {"timeSlots": [{"id": 61, "timeSlotIndexes": times, "answers": [booked]}]}},
+        60: {"invitees": _invited((22, "guardian"))},
+    }
+    for event_id in (53, 55, 56, 57, 58):
+        details[event_id] = {**details[event_id], "timeSlot": {"timeSlots": [{"id": 61, "timeSlotIndexes": times, "answers": []}]}}
+    aula.events = [{"id": event_id, "title": "Event"} for event_id in details]
+    aula.event_details = details
+    aula.declined_meetings = {(58, 11)}
 
 
 @pytest.mark.parametrize(("method", "body"), WRITE_REFUSALS)
@@ -222,6 +287,8 @@ READ_REFUSALS = [
     "presence.getPickupResponsibles&uniStudentIds[]=12",
     "presence.getGoHomeWithList&institutionProfileId=12",
     "presence.getGoHomeWithList&institutionProfileIds[]=11",
+    "calendar.getEventById&eventId=x",
+    "calendar.getEventById&eventId=51&occurrenceDateTime=monday",
 ]
 
 

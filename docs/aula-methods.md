@@ -15,11 +15,13 @@ and never one of a kind it does not ask, whatever the case of its name.
   `write` changes Aula, as some that are asked with GET do, such as
   `profiles.markOnboardingCompleted`; `personal` gets a person's answers to Aula's questions, which
   may be sensitive; `staff` gets what only the institution's staff, administrators or devices see,
-  which Aula refuses a guardian or asks only in its staff's views. Only `read` is ever asked by
-  `read`.
+  or changes what only they may, which Aula refuses a guardian or asks only in its staff's views,
+  such as `calendar.blockTimeSlot`, an organiser's blocking of a meeting's time. Only `read` is
+  ever asked by `read`.
 - **Evidence.** `seen`: Aula answered it, as listed, in this library's own reads. `used`: a
-  maintained client of Aula's API asks it, as listed; `web`: Aula's own web app asks it; neither
-  is seen answered here.
+  maintained client of Aula's API asks it, as listed; `web`: Aula's own web app asks it; `unused`:
+  Aula's own web app names it, but no part of it that runs asks it, such as
+  `calendar.respondToEvent`; none of these three is seen answered here.
 - **Errors.** Aula answers a name it has no method by with code 10, and parameters it does not
   take with HTTP 400 and code 40.
 
@@ -66,7 +68,7 @@ the web app does not ask may still be the mobile app's.
 |---|---|---|---|---|---|
 | `aulaToken.getAulaToken` | GET | token | seen | `widgetId` | - |
 | `calendar.addVacation` | POST | write | used | - | `childIds`, `intervals`, `comment` |
-| `calendar.blockTimeSlot` | POST | write | web | - | - |
+| `calendar.blockTimeSlot` | POST | staff | web | - | `eventId`, `timeSlotId`, `timeSlotIndex` |
 | `calendar.checkConflictEventForAttendees` | POST | write | web | - | - |
 | `calendar.createRepeatingEvent` | POST | write | web | - | - |
 | `calendar.createSimpleEvent` | POST | write | web | - | - |
@@ -89,21 +91,21 @@ the web app does not ask may still be the mobile app's.
 | `calendar.getGuardiansWithPendingVacationRequestResponses` | GET | staff | web | - | - |
 | `calendar.getImportantDates` | GET | read | seen | `limit`, `includeToday` | - |
 | `calendar.getInstitutionProfilesWithDelegatedAccess` | GET | staff | web | - | - |
-| `calendar.getTimeSlotResponse` | GET | read | web | - | - |
+| `calendar.getTimeSlotResponse` | GET | read | unused | `eventId`, `concerningInstProfileId` | - |
 | `calendar.getVacationRequestResponses` | GET | staff | web | - | - |
-| `calendar.removeAttendeeFromEvent` | POST | write | web | - | - |
-| `calendar.removeBlockingOrResponseToTimeSlot` | POST | write | web | - | - |
+| `calendar.removeAttendeeFromEvent` | POST | staff | web | - | `eventId`, `instProfileId` |
+| `calendar.removeBlockingOrResponseToTimeSlot` | POST | write | web | - | `eventId`, `timeSlotId`, `timeSlotIndex`, `concerningInstitutionProfileId` |
 | `calendar.requestVacation` | POST | write | web | - | - |
-| `calendar.respondToEvent` | POST | write | web | - | - |
-| `calendar.respondToSimpleEvent` | POST | write | web | - | - |
-| `calendar.respondToTimeSlotEvent` | POST | write | web | - | - |
+| `calendar.respondToEvent` | POST | write | unused | - | - |
+| `calendar.respondToSimpleEvent` | POST | write | web | - | `eventId`, `responseType`, `occurrenceDateTime`, `numberOfAdultParticipants`, `numberOfChildParticipants`, `activeGroupHomeId` |
+| `calendar.respondToTimeSlotEvent` | POST | write | web | - | `eventId`, `timeSlotId`, `timeSlotIndex`, `concerningInstProfileId` |
 | `calendar.respondToVacationRegistrationRequest` | POST | write | web | - | `vacationRegistrationResponseId`, `childId`, `days`, `comment` |
 | `calendar.setDelegatedAccesses` | POST | write | web | - | - |
 | `calendar.setDelegatedContext` | POST | write | web | - | - |
 | `calendar.updateEventResources` | POST | write | web | - | - |
 | `calendar.updateLessonEvent` | POST | write | web | - | - |
 | `calendar.updateRepeatingEvent` | POST | write | web | - | - |
-| `calendar.updateResponseToTimeSlotEvent` | POST | write | web | - | - |
+| `calendar.updateResponseToTimeSlotEvent` | POST | write | web | - | `eventId`, `timeSlotId`, `timeSlotIndex`, `concerningInstProfileId` |
 | `calendar.updateSimpleEvent` | POST | write | web | - | - |
 | `calendar.updateTimeSlotEvent` | POST | write | web | - | - |
 | `calendar.updateVacationRequest` | POST | write | web | - | - |

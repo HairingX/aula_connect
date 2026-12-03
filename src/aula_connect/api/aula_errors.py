@@ -39,3 +39,7 @@ class SickReportRouteNotSupportedError(Exception):
         """The child is reported sick through `route`."""
         super().__init__(f"The child is reported sick through {route}, which is not supported yet")
         self.route = route
+
+class TimeSlotTakenError(AulaApiError):
+    """The meeting time chosen is taken: full as Aula told it, or taken meanwhile, as Aula answered
+    with its code 409."""

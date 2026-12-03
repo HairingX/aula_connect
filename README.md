@@ -138,6 +138,20 @@ not send is refused with `ValueError`, before anything is sent.
   day)` ends a repeat from a day on. Each change needs the child's
   `has_custody_or_extended_access`. Opening hours, closed days and vacations are not checked:
   read them first.
+- **Invitations and meetings ("Kalender").** `get_event(event_id, occurrence=None)` reads one
+  event as Aula's portal does when it is opened, an occurrence of a repeating one by its day: the
+  invitations and their answers, whether it asks how many come and how many may, and a meeting's
+  times, each with how many more can book it, whether the organiser blocked it, and the children
+  it is booked for. `answer_event(event_id, answer, occurrence=None, adults=None, children=None)`
+  answers an invitation `accepted` or `declined` (`EVENT_ANSWERS`), for one occurrence or, where
+  Aula allows it, the whole series, with from 0 to `PARTICIPANTS_MAX` adults and children where
+  the event asks, at least one when accepting, and no more than there is room for.
+  `book_meeting_time(event_id, child, slot_id, index)` books a meeting's time for a child invited
+  to it, `move_meeting_time` with the same moves the child's time booked to another, and
+  `decline_meeting(event_id, child)` declines the meeting for the child, its time booked given
+  up: Aula's portal warns that this declines it for every guardian, and that no time can be
+  booked after. Each is refused once the deadline has passed. A time full as Aula told it, or
+  taken meanwhile, raises `TimeSlotTakenError`.
 - **Who fetches ("Henteansvarlige").** `get_pickup_responsibles(children)` gives the people Aula
   relates to each child and the names saved for it; `add_pickup_name(children, name)` saves a
   name of 2 to 100 characters for the children, and `delete_pickup_suggestion(suggestion_id)`

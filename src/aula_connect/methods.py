@@ -20,6 +20,8 @@ class Evidence(StrEnum):
     """A maintained client of Aula's API asks it; not seen answered here."""
     WEB = "web"
     """Aula's own web app asks it; not seen answered here."""
+    UNUSED = "unused"
+    """Aula's own web app names it, but no part of it that runs asks it; not seen answered here."""
 
 
 class Kind(StrEnum):
@@ -36,8 +38,8 @@ class Kind(StrEnum):
     PERSONAL = "personal"
     """It gets a person's answers to Aula's questions and the like, which may be sensitive."""
     STAFF = "staff"
-    """It gets what only the institution's staff, administrators or devices see; Aula refuses a
-    guardian."""
+    """It gets what only the institution's staff, administrators or devices see, or changes what
+    only they may; Aula refuses a guardian."""
     WRITE = "write"
     """It changes something in Aula."""
 
@@ -77,12 +79,12 @@ def _q(*names: str) -> tuple[Parameter, ...]:
 
 _R, _W, _M, _S, _T = Kind.READ, Kind.WRITE, Kind.MESSAGES, Kind.SECURE_DOCUMENTS, Kind.TOKEN
 _P, _STAFF = Kind.PERSONAL, Kind.STAFF
-_SEEN, _USED, _WEB = Evidence.SEEN, Evidence.USED, Evidence.WEB
+_SEEN, _USED, _WEB, _UNUSED = Evidence.SEEN, Evidence.USED, Evidence.WEB, Evidence.UNUSED
 
 _ALL: tuple[AulaMethod, ...] = (
     AulaMethod("aulaToken.getAulaToken", "GET", _T, _SEEN, _q("widgetId")),
     AulaMethod("calendar.addVacation", "POST", _W, _USED, (), _q("childIds", "intervals", "comment")),
-    AulaMethod("calendar.blockTimeSlot", "POST", _W, _WEB),
+    AulaMethod("calendar.blockTimeSlot", "POST", _STAFF, _WEB, (), _q("eventId", "timeSlotId", "timeSlotIndex")),
     AulaMethod("calendar.checkConflictEventForAttendees", "POST", _W, _WEB),
     AulaMethod("calendar.createRepeatingEvent", "POST", _W, _WEB),
     AulaMethod("calendar.createSimpleEvent", "POST", _W, _WEB),
@@ -105,21 +107,24 @@ _ALL: tuple[AulaMethod, ...] = (
     AulaMethod("calendar.getGuardiansWithPendingVacationRequestResponses", "GET", _STAFF, _WEB),
     AulaMethod("calendar.getImportantDates", "GET", _R, _SEEN, _q("limit", "includeToday")),
     AulaMethod("calendar.getInstitutionProfilesWithDelegatedAccess", "GET", _STAFF, _WEB),
-    AulaMethod("calendar.getTimeSlotResponse", "GET", _R, _WEB),
+    AulaMethod("calendar.getTimeSlotResponse", "GET", _R, _UNUSED, _q("eventId", "concerningInstProfileId")),
     AulaMethod("calendar.getVacationRequestResponses", "GET", _STAFF, _WEB),
-    AulaMethod("calendar.removeAttendeeFromEvent", "POST", _W, _WEB),
-    AulaMethod("calendar.removeBlockingOrResponseToTimeSlot", "POST", _W, _WEB),
+    AulaMethod("calendar.removeAttendeeFromEvent", "POST", _STAFF, _WEB, (), _q("eventId", "instProfileId")),
+    AulaMethod("calendar.removeBlockingOrResponseToTimeSlot", "POST", _W, _WEB, (), _q("eventId", "timeSlotId", "timeSlotIndex", "concerningInstitutionProfileId")),
     AulaMethod("calendar.requestVacation", "POST", _W, _WEB),
-    AulaMethod("calendar.respondToEvent", "POST", _W, _WEB),
-    AulaMethod("calendar.respondToSimpleEvent", "POST", _W, _WEB),
-    AulaMethod("calendar.respondToTimeSlotEvent", "POST", _W, _WEB),
+    AulaMethod("calendar.respondToEvent", "POST", _W, _UNUSED),
+    AulaMethod(
+        "calendar.respondToSimpleEvent", "POST", _W, _WEB, (),
+        _q("eventId", "responseType", "occurrenceDateTime", "numberOfAdultParticipants", "numberOfChildParticipants", "activeGroupHomeId"),
+    ),
+    AulaMethod("calendar.respondToTimeSlotEvent", "POST", _W, _WEB, (), _q("eventId", "timeSlotId", "timeSlotIndex", "concerningInstProfileId")),
     AulaMethod("calendar.respondToVacationRegistrationRequest", "POST", _W, _WEB, (), _q("vacationRegistrationResponseId", "childId", "days", "comment")),
     AulaMethod("calendar.setDelegatedAccesses", "POST", _W, _WEB),
     AulaMethod("calendar.setDelegatedContext", "POST", _W, _WEB),
     AulaMethod("calendar.updateEventResources", "POST", _W, _WEB),
     AulaMethod("calendar.updateLessonEvent", "POST", _W, _WEB),
     AulaMethod("calendar.updateRepeatingEvent", "POST", _W, _WEB),
-    AulaMethod("calendar.updateResponseToTimeSlotEvent", "POST", _W, _WEB),
+    AulaMethod("calendar.updateResponseToTimeSlotEvent", "POST", _W, _WEB, (), _q("eventId", "timeSlotId", "timeSlotIndex", "concerningInstProfileId")),
     AulaMethod("calendar.updateSimpleEvent", "POST", _W, _WEB),
     AulaMethod("calendar.updateTimeSlotEvent", "POST", _W, _WEB),
     AulaMethod("calendar.updateVacationRequest", "POST", _W, _WEB),

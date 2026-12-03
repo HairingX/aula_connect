@@ -10,13 +10,14 @@ from .common_data import AulaStatusData
 class AulaEventProfileData(TypedDict):
     """Someone an event concerns, by their institution profile."""
     id: int
+    role: NotRequired[str]
 
 
 class AulaEventDetailAnswerData(TypedDict):
-    """A time chosen in a time slot, and whom for."""
-    concerningProfile: AulaEventProfileData
+    """A time chosen in a time slot, and whom for; a time blocked has no one who chose it."""
+    concerningProfile: AulaEventProfileData | None
     id: int
-    instProfile: AulaEventProfileData
+    instProfile: AulaEventProfileData | None
     selectedTimeSlotIndex: int
 
 
@@ -28,6 +29,7 @@ class AulaEventDetailTimeSlotIndexData(TypedDict):
 
 class AulaEventDetailResourceData(TypedDict):
     """A room or other resource."""
+    displayName: NotRequired[str | None]
     name: str
 
 
@@ -44,6 +46,7 @@ class AulaEventDetailTimeSlotEntryData(TypedDict):
 
 class AulaEventDetailTimeSlotData(TypedDict):
     """The time slots of an event."""
+    numberOfParticipantsPerTimeSlot: NotRequired[int | None]
     timeSlots: List[AulaEventDetailTimeSlotEntryData]
 
 
@@ -71,6 +74,8 @@ class AulaEventCoOrganizerData(TypedDict):
 class AulaEventInviteeData(TypedDict):
     """Someone invited to an event, and their answer."""
     instProfile: AulaEventProfileData
+    numberOfAdultParticipants: NotRequired[int | None]
+    numberOfChildParticipants: NotRequired[int | None]
     responseDateTime: NotRequired[str | None]
     responseType: str
 
@@ -87,11 +92,14 @@ class AulaEventInviteeGroupData(TypedDict):
 
 class AulaEventDetailData(TypedDict):
     """An event, with what is known of it alone."""
+    actualNumberOfParticipants: NotRequired[int | None]
     allDay: bool
     attachments: List[object]
+    canAnswerForSeries: NotRequired[bool | None]
     coOrganizers: List[AulaEventCoOrganizerData]
     creator: NotRequired[AulaEventCreatorData | None]
     description: NotRequired[AulaEventDescriptionData | None]
+    doRequestNumberOfParticipants: NotRequired[bool | None]
     endDateTime: str
     id: int
     institutionName: str
@@ -99,9 +107,12 @@ class AulaEventDetailData(TypedDict):
     invitees: List[AulaEventInviteeData]
     isDeadlineExceeded: bool
     isDeleted: bool
+    maximumNumberOfParticipants: NotRequired[int | None]
+    occurrenceDate: NotRequired[str | None]
     primaryResource: NotRequired[AulaEventDetailResourceData | None]
     primaryResourceText: NotRequired[str | None]
     private: bool
+    repeating: NotRequired[object | None]
     responseDeadline: NotRequired[str | None]
     responseRequired: bool
     startDateTime: str

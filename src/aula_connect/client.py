@@ -235,10 +235,33 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.get_birthday_events(profiles, start_datetime, end_datetime)
 
-    async def get_event(self, event_id: int) -> AulaEventDetail | None:
-        """The event `event_id` as Aula tells it alone; None where Aula answered with no content."""
+    async def get_event(self, event_id: int, occurrence: datetime.date | None = None) -> AulaEventDetail | None:
+        """The event `event_id` as Aula tells it alone, of the occurrence on `occurrence` where it
+        repeats; None where Aula answered with no content."""
         await self._ensure_valid_token()
-        return await self._proxy.get_event(event_id)
+        return await self._proxy.get_event(event_id, occurrence)
+
+    async def answer_event(
+        self, event_id: int, answer: str, occurrence: datetime.date | None = None, adults: int | None = None, children: int | None = None
+    ) -> None:
+        """Answer the invitation to an event for the user; see `AulaProxyClient.answer_event`."""
+        await self._ensure_valid_token()
+        await self._proxy.answer_event(event_id, answer, occurrence, adults, children)
+
+    async def book_meeting_time(self, event_id: int, child: AulaChildProfile, slot_id: int, index: int) -> None:
+        """Book a meeting's time for the child; see `AulaProxyClient.book_meeting_time`."""
+        await self._ensure_valid_token()
+        await self._proxy.book_meeting_time(event_id, child, slot_id, index)
+
+    async def move_meeting_time(self, event_id: int, child: AulaChildProfile, slot_id: int, index: int) -> None:
+        """Move the child's time booked in a meeting to another; see `AulaProxyClient.move_meeting_time`."""
+        await self._ensure_valid_token()
+        await self._proxy.move_meeting_time(event_id, child, slot_id, index)
+
+    async def decline_meeting(self, event_id: int, child: AulaChildProfile) -> None:
+        """Decline a meeting for the child, for all its guardians; see `AulaProxyClient.decline_meeting`."""
+        await self._ensure_valid_token()
+        await self._proxy.decline_meeting(event_id, child)
 
     async def get_messages(self, thread: AulaMessageThread) -> List[AulaMessage]:
         """The newest page of the messages of a thread not marked sensitive."""

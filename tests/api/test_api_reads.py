@@ -238,7 +238,7 @@ def test_an_event_read_by_its_id_says_what_aula_tells_of_it_alone() -> None:
     own = detail.invitation_of([201])
     assert own is not None and own.answered_at is not None and detail.invitation_of([999]) is None
     booking = detail.booking_for(101)
-    assert booking is not None and (booking.institution_profile_id, booking.location) == (201, "Lokale 12")
+    assert booking is not None and (booking.institution_profile_id, booking.location) == (201, "Lokale 12 (Example School)")
     assert booking.time.start_datetime.astimezone(timezone.utc).isoformat() == "2027-01-05T14:15:00+00:00"
     assert detail.booking_for(103) is None and detail.booking_for(999) is None
     assert "Kim" not in repr(detail) and "Bo Andersen" not in repr(detail) and "Pat Example" not in repr(detail)

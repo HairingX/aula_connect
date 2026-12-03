@@ -18,7 +18,7 @@ from ..capture import Recorder, endpoint
 from ..shapes import unknown
 from ..http import HttpResponse, HttpSession
 from ..redact import redact
-from .aula_errors import AulaCredentialError, AulaApiError, ParseError
+from .aula_errors import AulaCredentialError, AulaApiError, ParseError, TimeSlotTakenError
 from .models.constants import AulaWidgetId
 from .models.aula_message_thread_models import AulaMessageType
 from .models.aula_notification_models import MODULE_AREAS, NotificationArea, NotificationModule, NotificationType, opened_album, shown_media
@@ -39,6 +39,8 @@ from .models.module import (
     AulaEasyiqWeekplanParser,
     AulaEventDetail,
     AulaEventDetailParser,
+    EVENT_ANSWERS,
+    PARTICIPANTS_MAX,
     AulaInstitutionProfile,
     AulaLoginData,
     AulaMessage,
@@ -636,13 +638,192 @@ class AulaProxyClient:
         _LOGGER.debug("Fetched calendar events: %s", len(events))
         return events
 
-    async def get_event(self, event_id: int) -> AulaEventDetail | None:
-        """The event `event_id` as Aula tells it alone; None where Aula answered with no content."""
+    async def get_event(self, event_id: int, occurrence: date | None = None) -> AulaEventDetail | None:
+        """The event `event_id` as Aula tells it alone, of the occurrence on `occurrence` where it
+        repeats; None where Aula answered with no content."""
         api_method = "calendar.getEventById"
         requesturl = f"{self._apiurl}?method={api_method}&eventId={event_id}"
+        if occurrence is not None:
+            requesturl += f"&occurrenceDateTime={occurrence.isoformat()}"
         data = await self._read(api_method, "event", lambda: self._session.get(requesturl))
         if data is None: return None
         return self._parse("event", AulaEventDetailParser.parse_response, data)
+
+    def _own_institution_profile_ids(self) -> List[int]:
+        """The institution profiles of the user who logged in, not of the children."""
+        profiles = [] if self._login_result is None else self._login_result.profiles
+        return [institution.id for profile in profiles for institution in profile.institution_profiles]
+
+    async def _event_to_change(self, event_id: int, occurrence: date | None = None) -> AulaEventDetail:
+        """The event `event_id` read to be answered: Aula tells it, and its deadline has not passed.
+
+        Raises:
+            ValueError: Aula tells nothing of the event, or its deadline has passed.
+        """
+        event = await self.get_event(event_id, occurrence)
+        if event is None:
+            raise ValueError("Aula tells nothing of the event")
+        if event.deadline_exceeded:
+            raise ValueError("The deadline of the event has passed")
+        return event
+
+    async def answer_event(
+        self, event_id: int, answer: str, occurrence: date | None = None, adults: int | None = None, children: int | None = None
+    ) -> None:
+        """Answer the invitation to the event `event_id` for the user, as Aula's portal does; sent once.
+
+        The event is read first. The rules are those of Aula's portal: the user is invited, the
+        event is no meeting (whose times are booked), and its deadline has not passed; the answer
+        is one of EVENT_ANSWERS. A repeating event is answered for the occurrence on `occurrence`,
+        or for the whole series where Aula lets it be; one that does not repeat has no occurrence.
+        Where the event asks how many come, `adults` and `children` are each none or from 0 to
+        PARTICIPANTS_MAX, at least one comes to an acceptance, and no more than the room left with
+        the user's own earlier acceptance; where it does not ask, none is given.
+
+        Raises:
+            ValueError: Aula tells nothing of the event, or a rule is broken.
+        """
+        if answer not in EVENT_ANSWERS:
+            raise ValueError(f"The answer is none of {', '.join(EVENT_ANSWERS)}")
+        event = await self._event_to_change(event_id, occurrence)
+        if event.has_time_slots:
+            raise ValueError("The event is a meeting, whose time is booked")
+        invitation = event.invitation_of(self._own_institution_profile_ids())
+        if invitation is None:
+            raise ValueError("The user is not invited to the event")
+        day: str | None = None
+        if occurrence is not None:
+            if not event.repeating:
+                raise ValueError("The event does not repeat")
+            # Aula's portal sends the day the occurrence it read starts on.
+            starts = event.start_datetime.date()
+            if starts != occurrence:
+                raise ValueError(f"Aula tells the occurrence of {starts.isoformat()}, not of {occurrence.isoformat()}")
+            day = starts.isoformat()
+        elif event.repeating and not event.can_answer_for_series:
+            raise ValueError("The series cannot be answered at once; answer an occurrence")
+        if not event.asks_participants:
+            if adults is not None or children is not None:
+                raise ValueError("The event does not ask how many come")
+        else:
+            for count in (adults, children):
+                if count is not None and not 0 <= count <= PARTICIPANTS_MAX:
+                    raise ValueError(f"A number of participants is not from 0 to {PARTICIPANTS_MAX}")
+            coming = (adults or 0) + (children or 0)
+            if answer == "accepted":
+                if coming == 0:
+                    raise ValueError("At least one comes to an acceptance")
+                earlier = (invitation.adults or 0) + (invitation.children or 0) if invitation.response == "accepted" else 0
+                if event.max_participants and (event.actual_participants or 0) + coming - earlier > event.max_participants:
+                    raise ValueError("More come than there is room for")
+        body: Dict[str, Any] = {
+            "eventId": event.id,
+            "responseType": answer,
+            "occurrenceDateTime": day,
+            "numberOfAdultParticipants": adults,
+            "numberOfChildParticipants": children,
+            "activeGroupHomeId": None,
+        }
+        await self._write("calendar.respondToSimpleEvent", body)
+
+    async def _meeting_to_change(self, event_id: int, child: AulaChildProfile) -> AulaEventDetail:
+        """The meeting `event_id` read to book, move or decline the child's time in, as Aula's
+        portal lets a guardian: the user is invited, but not as a child, and the child is invited.
+
+        Raises:
+            ValueError: Aula tells nothing of the event, it is no meeting, its deadline has passed,
+                or the user or the child is not invited.
+        """
+        event = await self._event_to_change(event_id)
+        if not event.has_time_slots:
+            raise ValueError("The event is no meeting with times to book")
+        own = event.invitation_of(self._own_institution_profile_ids())
+        if own is None or own.role == "child":
+            raise ValueError("The user is not invited to the meeting as one who books")
+        if event.invitation_of([child.id]) is None:
+            raise ValueError("The child is not invited to the meeting")
+        return event
+
+    @staticmethod
+    def _free_time(event: AulaEventDetail, slot_id: int, index: int) -> None:
+        """Check that the time `index` of the slot `slot_id` is one the event has, with room left.
+
+        Raises:
+            ValueError: The event has no such time.
+            TimeSlotTakenError: The time has no room left.
+        """
+        slot = event.time_slot(slot_id)
+        chosen = None if slot is None else slot.time(index)
+        if chosen is None:
+            raise ValueError("The meeting has no such time")
+        if chosen.free <= 0:
+            raise TimeSlotTakenError("The time is taken")
+
+    async def book_meeting_time(self, event_id: int, child: AulaChildProfile, slot_id: int, index: int) -> None:
+        """Book the time `index` of the slot `slot_id` of the meeting `event_id` for the child, as
+        Aula's portal does; sent once.
+
+        The meeting is read first, and booked while its deadline has not passed, where the user is
+        invited but not as a child, the child is invited, has no time booked, and the time has room.
+
+        Raises:
+            ValueError: Aula tells nothing of the meeting, or a rule is broken.
+            TimeSlotTakenError: The time has no room left, as read, or Aula answered that it was
+                taken meanwhile.
+        """
+        event = await self._meeting_to_change(event_id, child)
+        if event.booked_time(child.id) is not None:
+            raise ValueError("The child has a time booked already; move it")
+        self._free_time(event, slot_id, index)
+        body: Dict[str, Any] = {"eventId": event.id, "timeSlotId": slot_id, "timeSlotIndex": index, "concerningInstProfileId": child.id}
+        await self._write("calendar.respondToTimeSlotEvent", body, taken=True)
+
+    async def move_meeting_time(self, event_id: int, child: AulaChildProfile, slot_id: int, index: int) -> None:
+        """Move the child's time booked in the meeting `event_id` to the time `index` of the slot
+        `slot_id`, as Aula's portal does; sent once.
+
+        The meeting is read first, and the time moved while its deadline has not passed, where the
+        user is invited but not as a child, the child is invited and has a time booked, and the new
+        time is another, with room.
+
+        Raises:
+            ValueError: Aula tells nothing of the meeting, or a rule is broken.
+            TimeSlotTakenError: The time has no room left, as read, or Aula answered that it was
+                taken meanwhile.
+        """
+        event = await self._meeting_to_change(event_id, child)
+        booked = event.booked_time(child.id)
+        if booked is None:
+            raise ValueError("The child has no time booked; book one")
+        if (booked[0].id, booked[1].index) == (slot_id, index):
+            raise ValueError("The time is the one booked already")
+        self._free_time(event, slot_id, index)
+        body: Dict[str, Any] = {"eventId": event.id, "timeSlotId": slot_id, "timeSlotIndex": index, "concerningInstProfileId": child.id}
+        await self._write("calendar.updateResponseToTimeSlotEvent", body, taken=True)
+
+    async def decline_meeting(self, event_id: int, child: AulaChildProfile) -> None:
+        """Decline the meeting `event_id` for the child, by its time booked, as Aula's portal's
+        "Afslå samtale for mit barn" does; sent once.
+
+        Aula's portal warns that this declines it for all the child's guardians, takes it from
+        their calendars, and that no other time can be chosen after. The meeting is read first,
+        and declined while its deadline has not passed, where the user is invited but not as a
+        child, and the child is invited and has a time booked.
+
+        Raises:
+            ValueError: Aula tells nothing of the meeting, or a rule is broken.
+        """
+        event = await self._meeting_to_change(event_id, child)
+        booked = event.booked_time(child.id)
+        if booked is None:
+            raise ValueError("The child has no time booked to decline the meeting by")
+        body: Dict[str, Any] = {
+            "eventId": event.id,
+            "timeSlotId": booked[0].id,
+            "timeSlotIndex": booked[1].index,
+            "concerningInstitutionProfileId": child.id,
+        }
+        await self._write("calendar.removeBlockingOrResponseToTimeSlot", body)
 
     async def get_daily_overviews(self, profiles: List[AulaProfile]) -> List[AulaDailyOverview]:
         """Today's presence of the profiles' children."""
@@ -745,7 +926,7 @@ class AulaProxyClient:
         if data is None: return empty
         return self._parse(what, parser, data)
 
-    async def _write(self, api_method: str, body: Dict[str, Any]) -> Any:
+    async def _write(self, api_method: str, body: Dict[str, Any], taken: bool = False) -> Any:
         """POST `body` to `api_method`, once; the `data` Aula answered with, None where none.
 
         A write is never sent again after a failure of the network or of Aula's server, as Aula
@@ -754,6 +935,8 @@ class AulaProxyClient:
 
         Raises:
             AulaCredentialError, PermissionError, AulaApiError: Aula refused it.
+            TimeSlotTakenError: `taken` is true and Aula refused it with its code 409, that what
+                it books is taken.
             ConnectionError: The access token could not be renewed, or Aula refused it once
                 renewed, or the network failed when it was sent again.
             aiohttp.ClientError, TimeoutError: The network failed.
@@ -765,7 +948,7 @@ class AulaProxyClient:
 
         response = await self._retry_on_401(await send(), send)
         _LOGGER.debug("%s: HTTP %s", api_method, response.status_code)
-        self._raise_error(response)
+        self._raise_error(response, TimeSlotTakenError if taken else None)
         try:
             answer: Any = response.json()
         except ValueError:
@@ -1795,14 +1978,17 @@ class AulaProxyClient:
         return retried
 
     @staticmethod
-    def _raise_error(response: HttpResponse) -> None:
-        """Raise the error an answer of 400 or more says: its HTTP status, and Aula's code, sub-code and message where it has them."""
+    def _raise_error(response: HttpResponse, conflict: type[AulaApiError] | None = None) -> None:
+        """Raise the error an answer of 400 or more says: its HTTP status, and Aula's code, sub-code
+        and message where it has them; `conflict` where it is given and Aula's code is 409."""
         if response.ok: return
         message: str = f"HTTP {response.status_code} {response.reason or ''}".rstrip()
+        code: Any = None
         try:
             responsedata: dict[str, Any] = response.json()
             status: dict[str, Any] | None = responsedata.get("status")
             if isinstance(status, dict):
+                code = status.get("code")
                 for key, name in (("code", "Aula code"), ("subCode", "sub-code")):
                     value: Any = status.get(key)
                     if value is not None:
@@ -1816,4 +2002,5 @@ class AulaProxyClient:
             raise AulaCredentialError(message)
         if response.status_code == HTTPStatus.PAYMENT_REQUIRED: raise PermissionError(message)
         if response.status_code == HTTPStatus.FORBIDDEN: raise PermissionError(message)
+        if conflict is not None and code == HTTPStatus.CONFLICT: raise conflict(message)
         raise AulaApiError(message)
