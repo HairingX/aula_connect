@@ -47,7 +47,9 @@ not send is refused with `ValueError`, before anything is sent.
 
 - **Presence module.** `get_presence_configurations(children)` tells, per child, what the
   guardian's dashboard may do with each part of Aula's presence module (Komme/gå), such as
-  `report_sick` or `vacation`: `deactivated`, `readable` or `editable`.
+  `report_sick` or `vacation`: `deactivated`, `readable` or `editable`, and the ways home it
+  offers the child (`activity_types()`: picked up, deciding itself, sent home, going home with
+  another child).
 - **Reporting sick.** `report_sick(child)` reports the child sick today, once, and
   `undo_sick(child)` takes it back where that can be done. `get_sick_report_route(child)` says
   where a child is reported sick:
@@ -125,6 +127,22 @@ not send is refused with `ValueError`, before anything is sent.
   `answer_vacation_request(response_id, days, comment="")` answers it, for each weekday of its
   period from today whether the child comes, with entry and exit times where the request asks
   for them, while its deadline has not passed.
+- **Planned coming and going ("Tider").** `get_presence_plans(children, start, end)` reads the
+  children's plans day by day, a week at a time from its Monday as Aula's portal does: how each
+  goes home, when it comes and goes, who fetches it, the comment, a spare time activity and the
+  plan's repeat. `save_presence_plan(child, change)` saves a child's plan for a weekday from today
+  to a year ahead, once or repeating weekly or every other week, as Aula's portal builds it: the
+  times only where the guardian's dashboard may change them, and only what the institution
+  offers. `get_presence_plan_overlap(child, day, repeat_pattern, repeat_to=None)` gives the
+  period of plans a repeat would overwrite, and `delete_presence_plan_repeat(child, plan_id,
+  day)` ends a repeat from a day on. Each change needs the child's
+  `has_custody_or_extended_access`. Opening hours, closed days and vacations are not checked:
+  read them first.
+- **Who fetches ("Henteansvarlige").** `get_pickup_responsibles(children)` gives the people Aula
+  relates to each child and the names saved for it; `add_pickup_name(children, name)` saves a
+  name of 2 to 100 characters for the children, and `delete_pickup_suggestion(suggestion_id)`
+  deletes one saved for the login's children. `get_go_home_with(child)` lists the children a
+  child may go home with, each named as a plan names it (`exit_with`).
 - **Contact lists ("Kontakter").** `get_groups(children)` gives the groups each child is in,
   such as its class and its after-school club, by the child's id, the one Aula's portal shows
   first marked `default`; `get_contacts(group_id)` the guardians of a group's contact list by

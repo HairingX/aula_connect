@@ -418,6 +418,7 @@ class SimulatedAulaApi:
             "profileId": 101,
             "shortName": "AE",
             "userId": "alma",
+            "hasCustodyOrExtendedAccess": True,
         }
         self.daily_overviews: list[dict[str, object]] = []
         self.threads: list[dict[str, object]] = []
@@ -442,6 +443,19 @@ class SimulatedAulaApi:
         """The institution's vacation requests: Aula's listed fields of each, such as "responseId", and "childId"."""
         self.vacation_answers: dict[int, dict[str, object]] = {}
         """The answer to each vacation request, its "comment" and "days", by its "responseId"."""
+        self.presence_ways: dict[str, bool] = {"pickup": True, "goHomeWith": True, "selfDecider": True, "sendHome": True}
+        """Which ways home the child is offered, by Aula's name of each in the presence configuration."""
+        self.presence_plans: list[dict[str, object]] = []
+        """The child's plans saved, the oldest first, each in the fields of a day's plan in Aula's
+        answer, "byDate" its first day; a day's plan is the newest that covers it."""
+        self.related_persons: list[dict[str, object]] = [
+            {"name": "Pat Example", "relation": "Mor", "institutionProfileId": 21, "groupHomeId": None}
+        ]
+        """The people Aula relates to the child, who may fetch it, in Aula's fields."""
+        self.pickup_suggestions: list[dict[str, object]] = []
+        """The names saved as ones who may fetch the child, in Aula's fields: "id", "pickupName" and "uniStudentId"."""
+        self.go_home_with: list[dict[str, object]] = [{"fullName": "Bo Sample", "mainGroup": "3A"}]
+        """The children the child may go home with, in Aula's fields."""
         self._ids = itertools.count(9001)
         self.widget_tokens: set[str] = set()
         self.widget_token_lifetime = 3600.0
@@ -543,7 +557,6 @@ class SimulatedAulaApi:
                 "totalSize": 1,
             },
             "groups.getGroupById": {},
-            "presence.getPresenceTemplates": {},
             "Notifications.getNotificationSettingsForActiveProfile": {},
             "commonFiles.getCommonFiles": {},
             "presence.getGeneralOpeningHours": {"institutionOpeningHours": []},
@@ -705,6 +718,13 @@ class SimulatedAulaApi:
             ):
                 return self._presence(method, request)
             case (
+                "presence.getPresenceTemplates"
+                | "presence.getOverlappingPresenceTemplates"
+                | "presence.getPickupResponsibles"
+                | "presence.getGoHomeWithList"
+            ):
+                return self._plans(method, request)
+            case (
                 "presence.updateStatusByInstitutionProfileIds"
                 | "calendar.addVacation"
                 | "calendar.deleteEvent"
@@ -714,6 +734,10 @@ class SimulatedAulaApi:
                 | "messaging.updateSubscriptionStatus"
                 | "Notifications.deleteNotifications"
                 | "notifications.deleteBadgeNotificationByModule"
+                | "presence.updatePresenceTemplate"
+                | "presence.deleteRepeatingPresenceTemplate"
+                | "presence.savePickupNames"
+                | "presence.deletePickupResponsible"
             ):
                 try:
                     body: object = await request.json()
@@ -807,7 +831,8 @@ class SimulatedAulaApi:
         if method == "presence.getPresenceConfigurationByChildIds":
             modules = [{"moduleType": name, "permission": permission} for name, permission in self.presence_modules.items()]
             settings = [{"presenceDashboardContext": "guardian_dashboard", "presenceModules": modules}]
-            return self._ok([{"uniStudentId": child_id, "presenceConfiguration": {"dashboardModuleSettings": settings}} for child_id in children])
+            configuration = {"dashboardModuleSettings": settings, **self.presence_ways}
+            return self._ok([{"uniStudentId": child_id, "presenceConfiguration": configuration} for child_id in children])
         if method == "presence.getVacationAnnouncementsByChildren":
             vacations = [
                 {name: value for name, value in vacation.items() if name != "childIds"}
@@ -911,6 +936,13 @@ class SimulatedAulaApi:
                     return self._refused()
                 self.vacation_answers[cast(int, found["responseId"])] = {"comment": body["comment"], "days": body["days"]}
                 return self._ok(None)
+            case (
+                "presence.updatePresenceTemplate"
+                | "presence.deleteRepeatingPresenceTemplate"
+                | "presence.savePickupNames"
+                | "presence.deletePickupResponsible"
+            ):
+                return self._plan_write(method, body)
             case "messaging.setLastReadMessage":
                 return self._read_to(body)
             case "messaging.updateSubscriptionStatus":
@@ -942,6 +974,189 @@ class SimulatedAulaApi:
             clock = re.compile(r"[0-2][0-9]:[0-5][0-9]")
             return all(isinstance(at, str) and clock.fullmatch(at) for at in times) and str(times[0]) < str(times[1])
         return times == ("", "")
+
+    _WAYS: dict[int, tuple[str, frozenset[str]]] = {
+        0: ("pickup", frozenset({"entryTime", "exitTime", "exitWith"})),
+        1: ("selfDecider", frozenset({"entryTime", "exitStartTime", "exitEndTime"})),
+        2: ("sendHome", frozenset({"entryTime", "exitTime"})),
+        3: ("goHomeWith", frozenset({"entryTime", "exitTime", "exitWith"})),
+    }
+    """Each way home Aula numbers: its key in a plan saved, and the times and names under it."""
+    _PATTERNS = ("never", "weekly", "every_2_weeks")
+
+    @staticmethod
+    def _covers(plan: dict[str, object], day: datetime.date) -> bool:
+        """Whether `plan` is planned for `day`: its first day's weekday, from it to its end, by its repeat."""
+        first, last = _day(plan.get("byDate")), _day(plan.get("repeatToDate"))
+        if first is None or day < first or day.weekday() != first.weekday() or (last is not None and day > last):
+            return False
+        match plan.get("repeatPattern"):
+            case "weekly":
+                return True
+            case "every_2_weeks":
+                return day.isocalendar().week % 2 == first.isocalendar().week % 2
+            case _:
+                return day == first
+
+    def _plan_on(self, day: datetime.date) -> dict[str, object] | None:
+        """The child's plan for `day`: the newest saved that covers it."""
+        return next((plan for plan in reversed(self.presence_plans) if self._covers(plan, day)), None)
+
+    def _plans(self, method: str, request: web.Request) -> web.Response:
+        """Answer a read of the child's plans or of who may fetch it, where it is asked as Aula's portal asks it."""
+        query = request.query
+        child = self.child["id"]
+        asked = set(query) - {"method", "access_token"}
+        match method:
+            case "presence.getPresenceTemplates":
+                start, end = _day(query.get("fromDate")), _day(query.get("toDate"))
+                if query.getall("filterInstitutionProfileIds[]", []) != [str(child)] or start is None or end is None:
+                    return self._refused()
+                if start.weekday() != 0 or end != start + datetime.timedelta(days=6):
+                    return self._refused()
+                days: list[dict[str, object]] = []
+                for on in (start + datetime.timedelta(days=offset) for offset in range(5)):
+                    plan = self._plan_on(on)
+                    if plan is not None:
+                        days.append({**plan, "byDate": on.isoformat(), "dayOfWeek": on.isoweekday(), "repeatFromDate": plan["byDate"]})
+                profile = {"id": child, "institutionCode": self.child["institutionCode"], "institutionName": "School", "name": self.child["name"]}
+                week = {"institutionProfile": profile, "dayTemplates": days}
+                return self._ok({"currentDate": datetime.date.today().isoformat(), "presenceWeekTemplates": [week]})
+            case "presence.getOverlappingPresenceTemplates":
+                start, end = _day(query.get("startDate")), _day(query.get("endDate"))
+                pattern = query.get("repeatPattern")
+                if asked - {"endDate"} != {"startDate", "institutionProfileId", "repeatPattern"} or query["institutionProfileId"] != str(child):
+                    return self._refused()
+                if start is None or ("endDate" in query and end is None) or pattern not in self._PATTERNS:
+                    return self._refused()
+                new: dict[str, object] = {"byDate": start.isoformat(), "repeatPattern": pattern, "repeatToDate": None if end is None else end.isoformat()}
+                last = end or start + datetime.timedelta(days=366)
+                hits = [
+                    (on, plan)
+                    for on in (start + datetime.timedelta(days=offset) for offset in range((last - start).days + 1))
+                    if self._covers(new, on) and (plan := self._plan_on(on)) is not None
+                ]
+                if not hits:
+                    return self._ok(None)
+                endless = end is None and any(plan.get("repeatToDate") is None and plan.get("repeatPattern") != "never" for _, plan in hits)
+                return self._ok({"startDate": hits[0][0].isoformat(), "endDate": None if endless else hits[-1][0].isoformat()})
+            case "presence.getPickupResponsibles":
+                if query.getall("uniStudentIds[]", []) != [str(child)]:
+                    return self._refused()
+                suggestions = [suggestion for suggestion in self.pickup_suggestions if suggestion.get("uniStudentId") == child]
+                return self._ok([{"uniStudentId": child, "relatedPersons": self.related_persons, "pickupSuggestions": suggestions}])
+            case _:
+                if asked != {"institutionProfileId"} or query["institutionProfileId"] != str(child):
+                    return self._refused()
+                return self._ok(self.go_home_with)
+
+    @staticmethod
+    def _seconds(value: object) -> str | None:
+        """A time "HH:MM" as Aula answers it, "HH:MM:SS"; None for none."""
+        return None if value is None else f"{value}:00"
+
+    @staticmethod
+    def _clocks(values: Iterable[object]) -> bool:
+        """Whether each of `values` is none, or a time "HH:MM", as Aula's portal sends one."""
+        return all(value is None or (isinstance(value, str) and re.fullmatch(r"[0-2][0-9]:[0-5][0-9]", value)) for value in values)
+
+    def _template(self, body: dict[str, Any]) -> dict[str, object] | None:
+        """The plan `body` saves, where it is the body Aula's portal sends; None otherwise."""
+        required = {"institutionProfileId", "byDate", "presenceActivity", "comment", "repeatPattern", "expiresAt"}
+        if set(body) - {"spareTimeActivity"} != required or body["institutionProfileId"] != self.child["id"]:
+            return None
+        first, expires = _day(body["byDate"]), body["expiresAt"]
+        if first is None or (expires is not None and _day(expires) is None) or body["repeatPattern"] not in self._PATTERNS:
+            return None
+        if body["comment"] is not None and not isinstance(body["comment"], str):
+            return None
+        activity: object = body["presenceActivity"]
+        if not isinstance(activity, dict):
+            return None
+        chosen = cast(dict[str, Any], activity)
+        fields: dict[str, object] = {
+            name: None for name in ("activityType", "entryTime", "exitTime", "exitWith", "selfDeciderStartTime", "selfDeciderEndTime")
+        }
+        if chosen:
+            kind: object = chosen.get("activityType")
+            if type(kind) is not int or kind not in self._WAYS:
+                return None
+            key, names = self._WAYS[kind]
+            times: object = chosen.get(key)
+            if set(chosen) != {"activityType", key} or not self.presence_ways.get(key) or not isinstance(times, dict):
+                return None
+            given = cast(dict[str, Any], times)
+            if frozenset(given) != names or not self._clocks(value for name, value in given.items() if name != "exitWith"):
+                return None
+            fields.update(
+                activityType=kind,
+                entryTime=self._seconds(given["entryTime"]),
+                exitTime=self._seconds(given.get("exitTime")),
+                exitWith=given.get("exitWith"),
+                selfDeciderStartTime=self._seconds(given.get("exitStartTime")),
+                selfDeciderEndTime=self._seconds(given.get("exitEndTime")),
+            )
+        spare: object = body.get("spareTimeActivity")
+        if "spareTimeActivity" in body:
+            if not isinstance(spare, dict) or set(cast(dict[str, Any], spare)) != {"startDate", "endDate", "comment"}:
+                return None
+            if not self._clocks((cast(dict[str, Any], spare)["startDate"], cast(dict[str, Any], spare)["endDate"])):
+                return None
+        planned = None if not isinstance(spare, dict) else cast(dict[str, Any], spare)
+        return {
+            "id": next(self._ids),
+            "byDate": first.isoformat(),
+            **fields,
+            "comment": body["comment"],
+            "spareTimeActivity": None if planned is None else {
+                "startTime": self._seconds(planned["startDate"]), "endTime": self._seconds(planned["endDate"]), "comment": planned["comment"],
+            },
+            "repeatPattern": body["repeatPattern"],
+            "repeatToDate": expires,
+            "isOnVacation": False,
+            "vacation": None,
+            "isDefaultEntryTime": False,
+            "isDefaultExitTime": False,
+            "isPlannedTimesOutsideOpeningHours": False,
+        }
+
+    def _plan_write(self, method: str, body: dict[str, Any]) -> web.Response:
+        """Do what a write of the child's plans or of who may fetch it asks, where its body is the one Aula's portal sends."""
+        match method:
+            case "presence.updatePresenceTemplate":
+                plan = self._template(body)
+                if plan is None:
+                    return self._refused()
+                self.presence_plans.append(plan)
+            case "presence.deleteRepeatingPresenceTemplate":
+                plan = next((plan for plan in self.presence_plans if plan.get("id") == body.get("presentTemplateId")), None)
+                day = _day(body.get("deleteFromDay"))
+                first = None if plan is None else _day(plan.get("byDate"))
+                if set(body) != {"presentTemplateId", "deleteFromDay"} or plan is None or first is None or day is None or day < first:
+                    return self._refused()
+                if plan.get("repeatPattern") == "never":
+                    return self._refused()
+                if day == first:
+                    self.presence_plans.remove(plan)
+                else:
+                    plan["repeatToDate"] = (day - datetime.timedelta(days=1)).isoformat()
+            case "presence.savePickupNames":
+                name: object = body.get("pickupName")
+                if set(body) != {"uniStudentIds", "pickupName"} or not self._children(body["uniStudentIds"]) or not isinstance(name, str):
+                    return self._refused()
+                if len(name.strip()) < 2 or len(name) > 100:
+                    return self._refused()
+                for child_id in dict.fromkeys(cast(list[int], body["uniStudentIds"])):
+                    self.pickup_suggestions.append({"id": next(self._ids), "pickupName": name, "uniStudentId": child_id})
+            case _:
+                found = [
+                    suggestion for suggestion in self.pickup_suggestions
+                    if set(body) == {"presencePickupSuggestionId"} and suggestion.get("id") == body["presencePickupSuggestionId"]
+                ]
+                if not found:
+                    return self._refused()
+                self.pickup_suggestions.remove(found[0])
+        return self._ok(None)
 
     def _read_to(self, body: dict[str, Any]) -> web.Response:
         thread = next((found for found in self.threads if found.get("id") == body.get("threadId")), None)

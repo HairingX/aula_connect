@@ -20,6 +20,10 @@ class AulaPresenceDashboardModuleSettingsData(TypedDict):
 class AulaPresenceConfigurationData(TypedDict):
     """How the institution has set up the presence module."""
     dashboardModuleSettings: NotRequired[List[AulaPresenceDashboardModuleSettingsData]|None]
+    goHomeWith: NotRequired[bool|None]
+    pickup: NotRequired[bool|None]
+    selfDecider: NotRequired[bool|None]
+    sendHome: NotRequired[bool|None]
 
 
 class AulaChildPresenceConfigurationData(TypedDict):

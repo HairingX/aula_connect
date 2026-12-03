@@ -74,6 +74,9 @@ def plan(account: Account) -> list[tuple[str, Params]]:
     day = account.start.isoformat()
     last = account.end.isoformat()
     kids, everyone = account.children, account.profiles
+    # Aula's portal reads the plans a week at a time, Monday to Sunday.
+    monday = account.start - datetime.timedelta(days=account.start.weekday())
+    sunday = monday + datetime.timedelta(days=6)
     asked: list[tuple[str, Params]] = [
         ("calendar.getDailyAggregatedEvents", (*_many("InstProfileIds[]", kids), ("Start", day), ("End", last))),
         ("calendar.getEventTypes", (("Type", "all"),)),
@@ -110,11 +113,19 @@ def plan(account: Account) -> list[tuple[str, Params]]:
         ("presence.getPickupResponsibles", _many("uniStudentIds[]", kids)),
         ("presence.getPresenceConfigurationByChildIds", _many("childIds[]", kids)),
         ("presence.getPresenceStates", _many("institutionProfileIds[]", kids)),
-        ("presence.getPresenceTemplates", (*_many("filterInstitutionProfileIds[]", kids), ("fromDate", day), ("toDate", last))),
+        ("presence.getPresenceTemplates", (*_many("filterInstitutionProfileIds[]", kids), ("fromDate", monday.isoformat()), ("toDate", sunday.isoformat()))),
         ("presence.getSpecificOpeningHourOverview", _many("institutionCodes[]", account.institutions)),
         ("presence.getVacationAnnouncementsByChildren", _many("childIds[]", kids)),
         ("presence.getVacationRegistrationsByChildren", _many("childIds[]", kids)),
     ]
+    for child in kids:
+        asked += [
+            ("presence.getGoHomeWithList", (("institutionProfileId", str(child)),)),
+            (
+                "presence.getOverlappingPresenceTemplates",
+                (("startDate", day), ("institutionProfileId", str(child)), ("repeatPattern", "weekly")),
+            ),
+        ]
     for group in account.groups:
         asked += [
             ("calendar.getBirthdayEventsForGroup", (("groupId", str(group)), ("start", day), ("end", last))),

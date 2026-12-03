@@ -301,17 +301,17 @@ the web app does not ask may still be the mobile app's.
 | `postsAdmin.getAllPostsForCreator` | GET | staff | web | - | - |
 | `presence.addSleepIntervals` | POST | write | web | - | - |
 | `presence.bulkUpdatePresenceStatus` | POST | write | web | - | - |
-| `presence.deletePickupResponsible` | POST | write | web | - | - |
-| `presence.deleteRepeatingPresenceTemplate` | POST | write | web | - | - |
+| `presence.deletePickupResponsible` | POST | write | web | - | `presencePickupSuggestionId` |
+| `presence.deleteRepeatingPresenceTemplate` | POST | write | web | - | `presentTemplateId`, `deleteFromDay` |
 | `presence.deleteSleepIntervals` | POST | write | web | - | - |
 | `presence.getActivityList` | POST | staff | web | - | - |
 | `presence.getActivityOverview` | GET | staff | used | `institutionProfileIds[]`, `week`, `year` | - |
 | `presence.getClosedDays` | GET | read | web | `institutionCodes[]` | - |
 | `presence.getDailyOverview` | GET | read | seen | `childIds[]` | - |
 | `presence.getGeneralOpeningHours` | GET | read | web | `institutionCodes[]` | - |
-| `presence.getGoHomeWithList` | GET | staff | web | - | - |
+| `presence.getGoHomeWithList` | GET | read | web | `institutionProfileId` | - |
 | `presence.getOpeningHoursByInstitutionCodes` | GET | read | web | `institutionCodes[]`, `startDate`, `endDate` | - |
-| `presence.getOverlappingPresenceTemplates` | GET | read | web | - | - |
+| `presence.getOverlappingPresenceTemplates` | GET | read | web | `startDate`, `endDate` (optional), `institutionProfileId`, `repeatPattern` | - |
 | `presence.getPickupResponsibles` | GET | read | seen | `uniStudentIds[]` | - |
 | `presence.getPresenceConfiguration` | GET | staff | web | - | - |
 | `presence.getPresenceConfigurationByChildIds` | GET | read | seen | `childIds[]` | - |
@@ -323,16 +323,16 @@ the web app does not ask may still be the mobile app's.
 | `presence.getPresenceTemplates` | GET | read | seen | `filterInstitutionProfileIds[]`, `fromDate`, `toDate` | - |
 | `presence.getSpecificOpeningHourOverview` | GET | read | web | `institutionCodes[]` | - |
 | `presence.getSuggestedNamesForPickupChild` | GET | staff | web | - | - |
-| `presence.getTemplateForDate` | GET | read | web | - | - |
+| `presence.getTemplateForDate` | GET | staff | web | `childId`, `date` | - |
 | `presence.getVacationAnnouncementsByChildren` | GET | read | seen | `childIds[]` | - |
 | `presence.getVacationRegistrationResponse` | GET | read | seen | `vacationRegistrationResponseId` | - |
 | `presence.getVacationRegistrations` | GET | staff | web | - | - |
 | `presence.getVacationRegistrationsByChildren` | GET | read | seen | `childIds[]` | - |
-| `presence.savePickupNames` | POST | write | web | - | - |
+| `presence.savePickupNames` | POST | write | web | - | `uniStudentIds`, `pickupName` |
 | `presence.updateCheckoutActivity` | POST | write | web | - | - |
 | `presence.updateLocation` | POST | write | web | - | - |
 | `presence.updatePresenceRegistration` | POST | write | web | - | - |
-| `presence.updatePresenceTemplate` | POST | write | used | - | `institutionProfileId`, `byDate`, `presenceActivity`, `comment`, `repeatPattern`, `expiresAt`, `id` (optional) |
+| `presence.updatePresenceTemplate` | POST | write | web | - | `institutionProfileId`, `byDate`, `presenceActivity`, `comment`, `repeatPattern`, `expiresAt`, `spareTimeActivity` (optional) |
 | `presence.updateSleepInterval` | POST | write | web | - | - |
 | `presence.updateStatusByInstitutionProfileIds` | POST | write | used | - | `institutionProfileIds`, `status` |
 | `presenceAdmin.deleteAllPickUpNames` | POST | write | web | - | - |

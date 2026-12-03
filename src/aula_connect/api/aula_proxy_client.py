@@ -49,9 +49,17 @@ from .models.module import (
     AulaNotificationParser,
     AulaProfile,
     AulaProfileParser,
+    AulaGoHomeWithChild,
+    AulaPickupResponsibles,
+    AulaPresenceActivityType,
     AulaPresenceConfiguration,
     AulaPresenceModuleType,
     AulaPresenceParser,
+    AulaPresencePlan,
+    AulaPresencePlanChange,
+    AulaPresencePlanOverlap,
+    AulaPresencePlanParser,
+    AulaRepeatPattern,
     AulaPresenceStatus,
     AulaProfilePicture,
     AulaSickReportRoute,
@@ -107,6 +115,12 @@ MESSAGE_MAX_LENGTH = 6600
 """The longest message Aula's portal lets a user send, in characters without its HTML's tags."""
 MESSAGE_HTML_MAX_LENGTH = 10000
 """The longest message Aula's portal lets a user send, in characters of its HTML."""
+PLAN_COMMENT_MAX_LENGTH = 250
+"""The longest comment of a day's plan, or of its spare time activity, Aula's portal lets a guardian write."""
+PICKUP_NAME_MIN_LENGTH = 2
+"""The shortest name of one who may fetch a child Aula's portal saves, without the spaces around it."""
+PICKUP_NAME_MAX_LENGTH = 100
+"""The longest name of one who may fetch a child Aula's portal lets a guardian write."""
 CONTACT_PAGE = 20
 """How many people a page of a contact list holds, as Aula's portal reads it."""
 CONTACT_PAGES = 10
@@ -1159,6 +1173,201 @@ class AulaProxyClient:
             "comment": comment,
         }
         await self._write("calendar.respondToVacationRegistrationRequest", body)
+
+    async def get_presence_plans(self, children: List[AulaChildProfile], start: date, end: date) -> List[AulaPresencePlan]:
+        """The children's planned days from `start` to `end`, both included, read a week at a time,
+        Monday to Sunday, as Aula's portal reads them.
+
+        Raises:
+            ValueError: `end` is before `start`.
+        """
+        if end < start:
+            raise ValueError("The period ends before it starts")
+        if not children: return []
+        ids = self._child_ids(children, "filterInstitutionProfileIds[]")
+        plans: List[AulaPresencePlan] = []
+        monday = start - timedelta(days=start.weekday())
+        while monday <= end:
+            query = f"{ids}&fromDate={monday.isoformat()}&toDate={(monday + timedelta(days=6)).isoformat()}"
+            plans += await self._get("presence.getPresenceTemplates", "presence plans", query, AulaPresencePlanParser.parse_plans_response, [])
+            monday += timedelta(days=7)
+        return [plan for plan in plans if start <= plan.day <= end]
+
+    async def get_presence_plan_overlap(
+        self, child: AulaChildProfile, day: date, repeat_pattern: AulaRepeatPattern, repeat_to: date | None = None
+    ) -> AulaPresencePlanOverlap | None:
+        """The period of the child's plans saved before that a plan from `day`, repeating by
+        `repeat_pattern` until `repeat_to`, would overlap; None where it overlaps none."""
+        query = f"&startDate={day.isoformat()}"
+        if repeat_to is not None:
+            query += f"&endDate={repeat_to.isoformat()}"
+        query += f"&institutionProfileId={child.id}&repeatPattern={repeat_pattern}"
+        parser: Callable[[Any], AulaPresencePlanOverlap | None] = AulaPresencePlanParser.parse_overlap_response
+        return await self._get("presence.getOverlappingPresenceTemplates", "overlapping presence plans", query, parser, None)
+
+    async def save_presence_plan(self, child: AulaChildProfile, change: AulaPresencePlanChange) -> None:
+        """Save the child's plan for `change.day`, and from it on where it repeats, with the body
+        Aula's portal sends; sent once.
+
+        The rules are those of Aula's portal, the child's presence configuration read for them:
+        the user has custody of the child, where Aula tells it; the day is a weekday, today or
+        later in the institution's time zone, and at most a year ahead; a repeat ends on the day or
+        later; the way home is one the child is offered, with who fetches it or the child it goes
+        home with, and the interval of one that decides itself in order and not before it comes;
+        the entry time is given where the guardian may change it, and the exit time where they may
+        change it and the way home has one, the entry first; the comments are at most
+        PLAN_COMMENT_MAX_LENGTH characters; a spare time activity is given only where the child has
+        it, its start first. A time the guardian may not change is sent as none, and with no way
+        home, no time is sent. The institution's opening hours and closed days, and the child's
+        vacations, are not checked.
+
+        Raises:
+            ValueError: Aula tells nothing of the child's presence configuration, or a rule is broken.
+        """
+        today = now().date()
+        if child.has_custody_or_extended_access is False:
+            raise ValueError("The user has no custody of the child")
+        if change.day.weekday() >= 5:
+            raise ValueError(f"{change.day.isoformat()} is no weekday")
+        if change.day < today:
+            raise ValueError(f"{change.day.isoformat()} has passed")
+        if change.day > _one_year_after(today):
+            raise ValueError(f"{change.day.isoformat()} is more than a year ahead")
+        if change.repeat_to is not None and change.repeat_to < change.day:
+            raise ValueError("The repeat ends before the day")
+        spare = change.spare_time_activity
+        for comment in (change.comment, None if spare is None else spare.comment):
+            if comment is not None and len(comment) > PLAN_COMMENT_MAX_LENGTH:
+                raise ValueError(f"A comment is longer than {PLAN_COMMENT_MAX_LENGTH} characters")
+        configuration = next((found for found in await self.get_presence_configurations([child]) if found.child_id == child.id), None)
+        if configuration is None:
+            raise ValueError("Aula tells nothing of how the child comes and goes")
+        kind = change.activity_type
+        if kind is not None and kind not in configuration.activity_types():
+            raise ValueError(f"The child is not offered {kind.name}")
+        entry = change.entry_time if configuration.editable(AulaPresenceModuleType.DROP_OFF_TIME) else None
+        leave = change.exit_time if configuration.editable(AulaPresenceModuleType.PICKUP_TIMES) else None
+        if configuration.editable(AulaPresenceModuleType.DROP_OFF_TIME) and entry is None:
+            raise ValueError("The plan needs its entry time")
+        if kind in (AulaPresenceActivityType.PICKED_UP_BY, AulaPresenceActivityType.GO_HOME_WITH) and not (change.exit_with or "").strip():
+            raise ValueError("The plan needs who fetches the child, or whom it goes home with")
+        activity: Dict[str, Any] = {}
+        if kind is AulaPresenceActivityType.SELF_DECIDER:
+            first, last = change.self_decider_start, change.self_decider_end
+            if first is None or last is None:
+                raise ValueError("The plan needs the interval the child goes within")
+            if last <= first:
+                raise ValueError("The interval ends before it starts")
+            if entry is not None and entry > first:
+                raise ValueError("The child comes after the interval starts")
+            activity = {"activityType": int(kind), "selfDecider": {"entryTime": self._clock_or_none(entry), "exitStartTime": _clock(first), "exitEndTime": _clock(last)}}
+        elif kind is not None:
+            if configuration.editable(AulaPresenceModuleType.PICKUP_TIMES) and leave is None:
+                raise ValueError("The plan needs its exit time")
+            if entry is not None and leave is not None and entry >= leave:
+                raise ValueError("The entry time is not before the exit time")
+            times: Dict[str, Any] = {"entryTime": self._clock_or_none(entry), "exitTime": self._clock_or_none(leave)}
+            key = {
+                AulaPresenceActivityType.PICKED_UP_BY: "pickup",
+                AulaPresenceActivityType.SEND_HOME: "sendHome",
+                AulaPresenceActivityType.GO_HOME_WITH: "goHomeWith",
+            }[kind]
+            if kind is not AulaPresenceActivityType.SEND_HOME:
+                times["exitWith"] = change.exit_with
+            activity = {"activityType": int(kind), key: times}
+        body: Dict[str, Any] = {
+            "institutionProfileId": child.id,
+            "byDate": change.day.isoformat(),
+            "presenceActivity": activity,
+            "comment": change.comment,
+            "repeatPattern": str(change.repeat_pattern),
+            "expiresAt": None if change.repeat_to is None else change.repeat_to.isoformat(),
+        }
+        if spare is not None:
+            if not configuration.editable(AulaPresenceModuleType.SPARE_TIME_ACTIVITY):
+                raise ValueError("The child has no spare time activity to plan")
+            if spare.start_time is None or spare.end_time is None or spare.end_time <= spare.start_time:
+                raise ValueError("The spare time activity needs its start before its end")
+            body["spareTimeActivity"] = {"startDate": _clock(spare.start_time), "endDate": _clock(spare.end_time), "comment": spare.comment or ""}
+        await self._write("presence.updatePresenceTemplate", body)
+
+    @staticmethod
+    def _clock_or_none(value: time | None) -> str | None:
+        """A time of day as Aula takes it, None for none."""
+        return None if value is None else _clock(value)
+
+    async def delete_presence_plan_repeat(self, child: AulaChildProfile, plan_id: int, day: date) -> None:
+        """Delete the child's repeating plan `plan_id` from `day` on, as Aula's portal's "Fjern denne gentagelse" does; sent once.
+
+        The child's plans that day are read first.
+
+        Raises:
+            ValueError: The user has no custody of the child, the day has passed, or the child's
+                plan that day is not a repeating plan of the id.
+        """
+        if child.has_custody_or_extended_access is False:
+            raise ValueError("The user has no custody of the child")
+        if day < now().date():
+            raise ValueError(f"{day.isoformat()} has passed")
+        found = [plan for plan in await self.get_presence_plans([child], day, day) if plan.id == plan_id and plan.child_id == child.id]
+        if not found:
+            raise ValueError("No plan of the child that day has the id")
+        if not found[0].repeats:
+            raise ValueError("The plan does not repeat")
+        await self._write("presence.deleteRepeatingPresenceTemplate", {"presentTemplateId": plan_id, "deleteFromDay": day.isoformat()})
+
+    async def get_pickup_responsibles(self, children: List[AulaChildProfile]) -> List[AulaPickupResponsibles]:
+        """Who may fetch each child Aula tells of: the people it relates to the child, and the names saved."""
+        if not children: return []
+        return await self._get(
+            "presence.getPickupResponsibles", "pickup responsibles", self._child_ids(children, "uniStudentIds[]"),
+            AulaPresencePlanParser.parse_pickup_responsibles_response, [],
+        )
+
+    async def add_pickup_name(self, children: List[AulaChildProfile], name: str) -> None:
+        """Save `name` as one who may fetch the children, as Aula's portal does; sent once.
+
+        Raises:
+            ValueError: No child is given, the user has no custody of one, or the name is shorter
+                than PICKUP_NAME_MIN_LENGTH characters without the spaces around it, or longer
+                than PICKUP_NAME_MAX_LENGTH.
+        """
+        if not children:
+            raise ValueError("No child is given")
+        if any(child.has_custody_or_extended_access is False for child in children):
+            raise ValueError("The user has no custody of a child")
+        if len(name.strip()) < PICKUP_NAME_MIN_LENGTH:
+            raise ValueError(f"The name is shorter than {PICKUP_NAME_MIN_LENGTH} characters")
+        if len(name) > PICKUP_NAME_MAX_LENGTH:
+            raise ValueError(f"The name is longer than {PICKUP_NAME_MAX_LENGTH} characters")
+        await self._write("presence.savePickupNames", {"uniStudentIds": list(dict.fromkeys(child.id for child in children)), "pickupName": name})
+
+    async def delete_pickup_suggestion(self, suggestion_id: int) -> None:
+        """Delete the name `suggestion_id` saved as one who may fetch one of the login's children; sent once.
+
+        Raises:
+            ValueError: No name saved for the login's children has the id, or the user has no
+                custody of its child.
+        """
+        children = [] if self._login_result is None else self.flatten_children(self._login_result.profiles)
+        found = [
+            suggestion.child_id
+            for responsibles in await self.get_pickup_responsibles(children)
+            for suggestion in responsibles.suggestions
+            if suggestion.id == suggestion_id
+        ]
+        if not found:
+            raise ValueError("No name saved for the children has the id")
+        if any(child.id in found and child.has_custody_or_extended_access is False for child in children):
+            raise ValueError("The user has no custody of the child")
+        await self._write("presence.deletePickupResponsible", {"presencePickupSuggestionId": suggestion_id})
+
+    async def get_go_home_with(self, child: AulaChildProfile) -> List[AulaGoHomeWithChild]:
+        """The children the child may go home with, as Aula's portal lists them to choose from."""
+        return await self._get(
+            "presence.getGoHomeWithList", "go home with", f"&institutionProfileId={child.id}",
+            AulaPresencePlanParser.parse_go_home_with_response, [],
+        )
 
     async def threads_about(self, child: AulaChildProfile) -> List[AulaMessageThread]:
         """The threads of the newest page that are about the child, the one with the newest message first."""

@@ -56,6 +56,7 @@ class AulaProfileParser(AulaParser):
         if not data: return None
         result = AulaChildProfile(
             first_name = (AulaProfileParser._parse_str(data.get("name")).split() or [""])[0],
+            has_custody_or_extended_access = AulaProfileParser._parse_nullable_bool(data.get("hasCustodyOrExtendedAccess")),
             id = AulaProfileParser._parse_int(data.get("id")),
             institution_code = AulaProfileParser._parse_str(data.get("institutionCode")),
             institution_profile = AulaProfileParser.parse_institution(data.get("institutionProfile")),

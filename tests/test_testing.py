@@ -82,6 +82,11 @@ DAY: dict[str, object] = {"date": MONDAY, "isComing": True, "entryTime": "08:00"
 ANSWER: dict[str, object] = {"vacationRegistrationResponseId": 501, "childId": 11, "days": [DAY], "comment": ""}
 VACATION: dict[str, object] = {"childIds": [11], "intervals": [{"startDate": MONDAY, "endDate": MONDAY}], "comment": ""}
 REPLY: dict[str, object] = {"threadId": 7, "message": {"text": "<p>Hej</p>", "attachmentIds": []}, "commonInboxId": None, "otpInboxId": None}
+HOME: dict[str, object] = {"activityType": 2, "sendHome": {"entryTime": "08:00", "exitTime": "15:00"}}
+PLAN: dict[str, object] = {
+    "institutionProfileId": 11, "byDate": MONDAY, "presenceActivity": HOME, "comment": None, "repeatPattern": "never", "expiresAt": None,
+}
+SPARE: dict[str, object] = {"startDate": "13:00", "endDate": "14:00", "comment": None}
 
 WRITE_REFUSALS: list[tuple[str, object]] = [
     ("messaging.setLastReadMessage", {"threadId": 7, "messageId": "m1"}),
@@ -142,6 +147,35 @@ WRITE_REFUSALS: list[tuple[str, object]] = [
     ("messaging.updateSubscriptionStatus", {"subscriptionIds": [70], "status": "unread"}),
     ("messaging.updateSubscriptionStatus", {"subscriptionIds": [71], "status": "Unread"}),
     ("messaging.updateSubscriptionStatus", {"subscriptionIds": 70, "status": "Unread"}),
+    ("presence.updatePresenceTemplate", {**PLAN, "x": 1}),
+    ("presence.updatePresenceTemplate", {**PLAN, "institutionProfileId": 12}),
+    ("presence.updatePresenceTemplate", {**PLAN, "byDate": "next monday"}),
+    ("presence.updatePresenceTemplate", {**PLAN, "expiresAt": "never"}),
+    ("presence.updatePresenceTemplate", {**PLAN, "repeatPattern": "monthly"}),
+    ("presence.updatePresenceTemplate", {**PLAN, "comment": 1}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": [HOME]}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {**HOME, "activityType": 4}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {**HOME, "activityType": True}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {"activityType": 2, "pickup": HOME["sendHome"]}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {"activityType": 2, "sendHome": "08:00-15:00"}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {"activityType": 3, "goHomeWith": {"entryTime": None, "exitTime": None, "exitWith": "Bo"}}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {"activityType": 2, "sendHome": {"entryTime": "08:00"}}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "presenceActivity": {"activityType": 2, "sendHome": {"entryTime": "8:00", "exitTime": "15:00"}}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "spareTimeActivity": None}),
+    ("presence.updatePresenceTemplate", {**PLAN, "spareTimeActivity": {"startDate": "13:00", "endDate": "14:00"}}),
+    ("presence.updatePresenceTemplate", {**PLAN, "spareTimeActivity": {**SPARE, "startDate": "1 pm"}}),
+    ("presence.deleteRepeatingPresenceTemplate", {"presentTemplateId": 801}),
+    ("presence.deleteRepeatingPresenceTemplate", {"presentTemplateId": 899, "deleteFromDay": MONDAY}),
+    ("presence.deleteRepeatingPresenceTemplate", {"presentTemplateId": 801, "deleteFromDay": "2026-12-21"}),
+    ("presence.deleteRepeatingPresenceTemplate", {"presentTemplateId": 801, "deleteFromDay": "monday"}),
+    ("presence.deleteRepeatingPresenceTemplate", {"presentTemplateId": 802, "deleteFromDay": MONDAY}),
+    ("presence.savePickupNames", {"uniStudentIds": [11]}),
+    ("presence.savePickupNames", {"uniStudentIds": [12], "pickupName": "Moster Ida"}),
+    ("presence.savePickupNames", {"uniStudentIds": [11], "pickupName": 1}),
+    ("presence.savePickupNames", {"uniStudentIds": [11], "pickupName": " I "}),
+    ("presence.savePickupNames", {"uniStudentIds": [11], "pickupName": "x" * 101}),
+    ("presence.deletePickupResponsible", {"presencePickupSuggestionId": 902}),
+    ("presence.deletePickupResponsible", {"presencePickupSuggestionId": 901, "uniStudentIds": [11]}),
 ]
 
 
@@ -149,6 +183,12 @@ def _simulated(aula: SimulatedAulaApi) -> None:
     aula.vacation_requests = [REQUEST]
     aula.vacations = [{"vacationId": 9001, "startDate": MONDAY, "endDate": MONDAY, "isEditable": True, "childIds": [11]}]
     aula.threads = [{"id": 7, "subscriptionId": 70}]
+    aula.presence_ways["goHomeWith"] = False
+    aula.presence_plans = [
+        {"id": 801, "byDate": MONDAY, "repeatPattern": "weekly", "repeatToDate": None},
+        {"id": 802, "byDate": MONDAY, "repeatPattern": "never", "repeatToDate": None},
+    ]
+    aula.pickup_suggestions = [{"id": 901, "pickupName": "Moster Ida", "uniStudentId": 11}]
 
 
 @pytest.mark.parametrize(("method", "body"), WRITE_REFUSALS)
@@ -170,11 +210,23 @@ READ_REFUSALS = [
     "presence.getVacationRegistrationsByChildren&childIds[]=11&childIds[]=x",
     "presence.getVacationRegistrationResponse&vacationRegistrationResponseId=502",
     "presence.getVacationRegistrationResponse",
+    "presence.getPresenceTemplates&filterInstitutionProfileIds[]=12&fromDate=2026-12-28&toDate=2027-01-03",
+    "presence.getPresenceTemplates&filterInstitutionProfileIds[]=11&toDate=2027-01-03",
+    "presence.getPresenceTemplates&filterInstitutionProfileIds[]=11&fromDate=2026-12-29&toDate=2027-01-04",
+    "presence.getPresenceTemplates&filterInstitutionProfileIds[]=11&fromDate=2026-12-28&toDate=2027-01-10",
+    "presence.getOverlappingPresenceTemplates&startDate=2026-12-28&institutionProfileId=11",
+    "presence.getOverlappingPresenceTemplates&startDate=2026-12-28&institutionProfileId=12&repeatPattern=weekly",
+    "presence.getOverlappingPresenceTemplates&startDate=monday&institutionProfileId=11&repeatPattern=weekly",
+    "presence.getOverlappingPresenceTemplates&startDate=2026-12-28&endDate=never&institutionProfileId=11&repeatPattern=weekly",
+    "presence.getOverlappingPresenceTemplates&startDate=2026-12-28&institutionProfileId=11&repeatPattern=monthly",
+    "presence.getPickupResponsibles&uniStudentIds[]=12",
+    "presence.getGoHomeWithList&institutionProfileId=12",
+    "presence.getGoHomeWithList&institutionProfileIds[]=11",
 ]
 
 
 @pytest.mark.parametrize("query", READ_REFUSALS)
-def test_the_simulated_api_refuses_a_read_of_no_child_or_request_of_the_account(query: str) -> None:
+def test_the_simulated_api_refuses_a_read_not_asked_as_aulas_portal_asks_it(query: str) -> None:
     async def send() -> tuple[int, object]:
         async with SimulatedAulaApi() as aula, aiohttp.ClientSession() as session:
             _simulated(aula)

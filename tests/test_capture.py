@@ -266,6 +266,8 @@ CATALOG = [
     "presence.getVacationAnnouncementsByChildren",
     "presence.getVacationRegistrationsByChildren",
     "presence.getVacationRegistrationResponse",
+    "presence.getGoHomeWithList",
+    "presence.getOverlappingPresenceTemplates",
     "calendar.getBirthdayEventsForGroup",
     "calendar.getDailyEventCountForGroup",
     "calendar.geteventsbygroupid",

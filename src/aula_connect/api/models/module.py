@@ -8,6 +8,7 @@ from .aula_event_detail_parser import AulaEventDetailParser
 from .aula_message_thread_parser import AulaMessageThreadParser
 from .aula_notification_parser import AulaNotificationParser
 from .aula_presence_parser import AulaPresenceParser
+from .aula_presence_plan_parser import AulaPresencePlanParser
 from .aula_profile_parser import AulaProfileParser
 from .aula_post_parser import AulaPostParser
 from .aula_contact_parser import AulaContactParser
@@ -73,12 +74,24 @@ from .aula_notification_models import(
     twin_key,
 )
 from .aula_presence_models import (
+    AulaPresenceActivityType,
     AulaPresenceConfiguration,
     AulaPresenceModuleType,
     AulaPresencePermission,
     AulaPresenceStatus,
     AulaSickReportCheck,
     AulaSickReportRoute,
+)
+from .aula_presence_plan_models import (
+    AulaGoHomeWithChild,
+    AulaPickupResponsibles,
+    AulaPickupSuggestion,
+    AulaPresencePlan,
+    AulaPresencePlanChange,
+    AulaPresencePlanOverlap,
+    AulaRelatedPerson,
+    AulaRepeatPattern,
+    AulaSpareTimeActivity,
 )
 from .aula_contact_models import (
     AulaContact,
@@ -144,6 +157,7 @@ __all__ = [
     'AulaMessageThreadParser',
     'AulaNotificationParser',
     'AulaPresenceParser',
+    'AulaPresencePlanParser',
     'AulaProfileParser',
     'AulaPostParser',
     'AulaContactParser',
@@ -204,12 +218,23 @@ __all__ = [
     'tagged_media_id',
     'twin_key',
     #presence
+    'AulaPresenceActivityType',
     'AulaPresenceConfiguration',
     'AulaPresenceModuleType',
     'AulaPresencePermission',
     'AulaPresenceStatus',
     'AulaSickReportCheck',
     'AulaSickReportRoute',
+    #presence plans
+    'AulaGoHomeWithChild',
+    'AulaPickupResponsibles',
+    'AulaPickupSuggestion',
+    'AulaPresencePlan',
+    'AulaPresencePlanChange',
+    'AulaPresencePlanOverlap',
+    'AulaRelatedPerson',
+    'AulaRepeatPattern',
+    'AulaSpareTimeActivity',
     #posts
     'AulaClosedDay',
     'AulaOpeningDay',

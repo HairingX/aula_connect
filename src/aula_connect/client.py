@@ -18,6 +18,12 @@ from .api.const import API_VERSION
 from .api.models.constants import AulaWidgetId
 from .api.module import (
     AulaBirthdayEvent,
+    AulaGoHomeWithChild,
+    AulaPickupResponsibles,
+    AulaPresencePlan,
+    AulaPresencePlanChange,
+    AulaPresencePlanOverlap,
+    AulaRepeatPattern,
     AulaPresenceConfiguration,
     AulaProfilePicture,
     AulaPresenceStatus,
@@ -743,6 +749,51 @@ class AulaClient:
         """Answer a vacation request day by day; see `AulaProxyClient.answer_vacation_request`."""
         await self._ensure_valid_token()
         await self._proxy.answer_vacation_request(response_id, days, comment)
+
+    async def get_presence_plans(
+        self, children: List[AulaChildProfile], start: datetime.date, end: datetime.date
+    ) -> List[AulaPresencePlan]:
+        """The children's planned days from `start` to `end`, both included; see `AulaProxyClient.get_presence_plans`."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_presence_plans(children, start, end)
+
+    async def get_presence_plan_overlap(
+        self, child: AulaChildProfile, day: datetime.date, repeat_pattern: AulaRepeatPattern, repeat_to: datetime.date | None = None
+    ) -> AulaPresencePlanOverlap | None:
+        """The period of the child's plans saved before that a repeating plan from `day` would
+        overlap, and overwrite; None where it overlaps none."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_presence_plan_overlap(child, day, repeat_pattern, repeat_to)
+
+    async def save_presence_plan(self, child: AulaChildProfile, change: AulaPresencePlanChange) -> None:
+        """Save the child's plan for a day, and from it on where it repeats; see `AulaProxyClient.save_presence_plan`."""
+        await self._ensure_valid_token()
+        await self._proxy.save_presence_plan(child, change)
+
+    async def delete_presence_plan_repeat(self, child: AulaChildProfile, plan_id: int, day: datetime.date) -> None:
+        """Delete the child's repeating plan from `day` on; see `AulaProxyClient.delete_presence_plan_repeat`."""
+        await self._ensure_valid_token()
+        await self._proxy.delete_presence_plan_repeat(child, plan_id, day)
+
+    async def get_pickup_responsibles(self, children: List[AulaChildProfile]) -> List[AulaPickupResponsibles]:
+        """Who may fetch each child: the people Aula relates to it, and the names saved for it."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_pickup_responsibles(children)
+
+    async def add_pickup_name(self, children: List[AulaChildProfile], name: str) -> None:
+        """Save a name as one who may fetch the children; see `AulaProxyClient.add_pickup_name`."""
+        await self._ensure_valid_token()
+        await self._proxy.add_pickup_name(children, name)
+
+    async def delete_pickup_suggestion(self, suggestion_id: int) -> None:
+        """Delete a name saved as one who may fetch a child; see `AulaProxyClient.delete_pickup_suggestion`."""
+        await self._ensure_valid_token()
+        await self._proxy.delete_pickup_suggestion(suggestion_id)
+
+    async def get_go_home_with(self, child: AulaChildProfile) -> List[AulaGoHomeWithChild]:
+        """The children the child may go home with, as Aula's portal lists them to choose from."""
+        await self._ensure_valid_token()
+        return await self._proxy.get_go_home_with(child)
 
     async def threads_about(self, child: AulaChildProfile) -> List[AulaMessageThread]:
         """The threads of the newest page that are about the child, the one with the newest message first."""
