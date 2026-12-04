@@ -612,3 +612,21 @@ def test_the_simulated_aula_answers_a_time_taken_with_its_code_409() -> None:
                 return response.status, (await response.json())["status"]["code"]
 
     assert asyncio.run(send()) == (409, 409)
+
+
+def test_a_listed_event_repeats_where_aula_s_repeating_is_not_null_each_occurrence_with_its_own_start() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        _arrange()(aula)
+        weekly = {"id": 52, "title": "Lektiecafé", "type": "event", "repeating": {"pattern": "weekly"}}
+        aula.events.extend(
+            {**weekly, "startDateTime": f"2026-12-{day}T13:00:00+00:00", "endDateTime": f"2026-12-{day}T14:00:00+00:00"} for day in (15, 22)
+        )
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> list[tuple[int, bool, date]]:
+        events = await client.get_calendar_events([child.institution_profile], datetime(2026, 12, 14, tzinfo=timezone.utc), datetime(2027, 1, 10, tzinfo=timezone.utc))
+        return [(event.id, event.repeating, event.start_datetime.date()) for event in events]
+
+    listed, _, _ = _run(arrange, act)
+    assert listed == [
+        (51, False, date(2026, 12, 18)), (53, False, date(2027, 1, 7)), (52, True, date(2026, 12, 15)), (52, True, date(2026, 12, 22))
+    ]

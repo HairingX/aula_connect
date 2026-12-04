@@ -85,7 +85,8 @@ class AulaCalendarEvent:
     has_attachments: Whether the event has file attachments
     id: Unique event ID
     requires_new_answer: Whether a new response is needed (for bookable meetings)
-    repeating: Always observed as None — purpose unknown.
+    repeating: Whether the event repeats, as Aula's portal tells it: by Aula's `repeating` being
+        non-null. Each event listed is one occurrence, which starts on its own day.
     response_required: Whether a response is required from the guardian
     response_status: Guardian's response to an event invitation. Observed on type="event", but should be used if set on any type. Known values:
         - "accepted": Invitation accepted
@@ -114,7 +115,7 @@ class AulaCalendarEvent:
     type: str
     lesson: Optional[AulaCalendarEventLesson|None] = None
     primary_resource: Optional[AulaCalendarEventResource|None] = None
-    repeating: Optional[bool|None] = None
+    repeating: bool = False
     response_deadline: Optional[datetime|None] = None
     response_status: Optional[str|None] = None
     time_slot: Optional[AulaCalendarEventTimeSlot|None] = None

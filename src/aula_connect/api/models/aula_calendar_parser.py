@@ -29,7 +29,7 @@ class AulaCalendarParser(AulaParser):
             type = AulaCalendarParser._parse_str(data.get("type")),
             lesson = AulaCalendarParser.parse_calendar_event_lesson(data.get("lesson")),
             primary_resource = AulaCalendarParser.parse_calendar_event_resource(data.get("primaryResource")),
-            repeating = AulaCalendarParser._parse_nullable_bool(data.get("repeating")),
+            repeating = data.get("repeating") is not None,
             response_deadline = AulaCalendarParser._parse_nullable_datetime(data.get("responseDeadline"), fix_timezone=False),
             response_status = AulaCalendarParser._parse_nullable_str(data.get("responseStatus")),
             time_slot = AulaCalendarParser.parse_calendar_event_time_slot(data.get("timeSlot")),
