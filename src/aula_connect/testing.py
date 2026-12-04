@@ -472,6 +472,9 @@ class SimulatedAulaApi:
         self.queries: list[dict[str, str]] = []
         """The query of each Aula API request, in order, but for its access token; a name given more
         than once keeps its last value."""
+        self.bodies: dict[str, list[object]] = {}
+        """The body of each Aula API request posted, by its method, in order: its JSON, or its text
+        where it is no JSON."""
         self.meebook_requests: list[tuple[dict[str, str], str]] = []
         """Each request to Meebook: its query, and the session it names in the sessionuuid header."""
         self.posts: list[dict[str, object]] = [
@@ -647,6 +650,13 @@ class SimulatedAulaApi:
         method = request.query.get("method", "")
         self.requests.append(method)
         self.queries.append({name: value for name, value in request.query.items() if name != "access_token"})
+        if request.method == "POST":
+            text = await request.text()
+            try:
+                body: object = json.loads(text)
+            except ValueError:
+                body = text
+            self.bodies.setdefault(method, []).append(body)
         match method:
             case "profiles.getProfilesByLogin":
                 profile = {

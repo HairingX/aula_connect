@@ -607,9 +607,10 @@ class AulaClient:
 
         Raises:
             NoSickReportRouteError: No way is known to report the child sick.
+            WriteUnconfirmedError: The report went out without a good answer, from Aula or
+                Tabulex: it may or may not have been registered.
             TabulexError: Tabulex could not be logged in to, knows no child of the name, or
-                refused or failed the report; where no answer came, it may or may not have
-                registered it.
+                refused the report, which it did not register.
         """
         await self._ensure_valid_token()
         if await self._proxy.get_sick_report_route(child) is AulaSickReportRoute.TABULEX:

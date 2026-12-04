@@ -139,14 +139,7 @@ def _written(aula: SimulatedAulaApi) -> list[str]:
 
 def _bodies(aula: SimulatedAulaApi, method: str) -> list[Any]:
     """Each body `method` was sent with, kept as Aula's portal would see it."""
-    sent: list[Any] = []
-
-    async def keep(request: web.Request) -> web.StreamResponse:
-        sent.append(await request.json())
-        return await aula._api(request)
-
-    aula.answers[method] = keep
-    return sent
+    return aula.bodies.setdefault(method, [])
 
 
 # Reading an event's answers and times
