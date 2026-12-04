@@ -277,11 +277,12 @@ class AulaClient:
         newest page are read as well, but for those Aula marks sensitive, which the client never
         reads. Then each other method of the catalog that only reads is asked once about the
         account's children, institutions and groups, and the first items of a list it answers
-        with, such as albums, one by one; nothing that may tell Aula something was seen, such as a
-        post read alone. Last, each answer that holds marks of what the user has seen - the news
-        feed, the message threads and the notifications - is asked again,
-        `read_marks.RECHECK_AFTER` after it was first at the least, to tell whether reading moved
-        a mark; `responses` holds what it told.
+        with, such as albums, one by one; never a post read alone, as it may tell Aula the post
+        was seen. Reading the news feed moves Aula's date of when the guardian last saw it, though
+        its posts stay unread and their notifications stay. Last, each answer that holds marks of
+        what the user has seen - the news feed, the message threads and the notifications - is
+        asked again, `read_marks.RECHECK_AFTER` after it was first at the least, to tell whether
+        reading moved a mark; `responses` holds what it told.
 
         Returns:
             What could not be read, each with its error, and each method of the catalog that only
