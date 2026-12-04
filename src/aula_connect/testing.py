@@ -1191,7 +1191,6 @@ class SimulatedAulaApi:
         moved = {
             name: (datetime.datetime.fromisoformat(str(detail[name])) + shift).isoformat()
             for name in ("startDateTime", "endDateTime")
-            if name in detail
         }
         return {**detail, **moved}
 
