@@ -18,7 +18,7 @@ from ..capture import Recorder, endpoint
 from ..shapes import unknown
 from ..http import HttpResponse, HttpSession
 from ..redact import redact
-from .aula_errors import AulaCredentialError, AulaApiError, ParseError, TimeSlotTakenError
+from .aula_errors import AulaCredentialError, AulaApiError, ParseError, TimeSlotTakenError, WriteUnconfirmedError
 from .models.constants import AulaWidgetId
 from .models.aula_message_thread_models import AulaMessageType
 from .models.aula_notification_models import MODULE_AREAS, NotificationArea, NotificationModule, NotificationType, opened_album, shown_media
@@ -693,10 +693,9 @@ class AulaProxyClient:
             raise ValueError("The user is not invited to the event")
         day: str | None = None
         if occurrence is not None:
-            if not event.repeating:
+            starts = event.occurrence
+            if starts is None:
                 raise ValueError("The event does not repeat")
-            # Aula's portal sends the day the occurrence it read starts on.
-            starts = event.start_datetime.date()
             if starts != occurrence:
                 raise ValueError(f"Aula tells the occurrence of {starts.isoformat()}, not of {occurrence.isoformat()}")
             day = starts.isoformat()
@@ -952,17 +951,29 @@ class AulaProxyClient:
             AulaCredentialError, PermissionError, AulaApiError: Aula refused it.
             TimeSlotTakenError: `taken` is true and Aula refused it with its code 409, that what
                 it books is taken.
+            WriteUnconfirmedError: It went out, and no answer came, or one telling Aula failed on
+                its own side; it may or may not have been done.
             ConnectionError: The access token could not be renewed, or Aula refused it once
-                renewed, or the network failed when it was sent again.
-            aiohttp.ClientError, TimeoutError: The network failed.
+                renewed.
+            aiohttp.ClientConnectorError: Aula could not be reached; nothing went out.
         """
         url = f"{self._apiurl}?method={api_method}"
 
-        def send() -> Awaitable[HttpResponse]:
-            return self._session.post(url, json=body, headers=self._json_headers(), record=False)
+        async def send() -> HttpResponse:
+            try:
+                return await self._session.post(url, json=body, headers=self._json_headers(), record=False)
+            except aiohttp.ClientConnectorError:
+                raise
+            except (aiohttp.ClientError, TimeoutError) as error:
+                raise WriteUnconfirmedError(f"No answer came to {api_method}: {type(error).__name__}") from None
 
         response = await self._retry_on_401(await send(), send)
         _LOGGER.debug("%s: HTTP %s", api_method, response.status_code)
+        if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            try:
+                self._raise_error(response)
+            except AulaApiError as error:
+                raise WriteUnconfirmedError(str(error)) from None
         self._raise_error(response, TimeSlotTakenError if taken else None)
         try:
             answer: Any = response.json()
@@ -1462,13 +1473,19 @@ class AulaProxyClient:
                 raise ValueError("The interval ends before it starts")
             if entry is not None and entry > first:
                 raise ValueError("The child comes after the interval starts")
-            activity = {"activityType": int(kind), "selfDecider": {"entryTime": self._clock_or_none(entry), "exitStartTime": _clock(first), "exitEndTime": _clock(last)}}
+            activity = {
+                "activityType": int(kind),
+                "selfDecider": {"entryTime": self._clock_or_none(change.entry_sent(configuration)), "exitStartTime": _clock(first), "exitEndTime": _clock(last)},
+            }
         elif kind is not None:
             if configuration.editable(AulaPresenceModuleType.PICKUP_TIMES) and leave is None:
                 raise ValueError("The plan needs its exit time")
             if entry is not None and leave is not None and entry >= leave:
                 raise ValueError("The entry time is not before the exit time")
-            times: Dict[str, Any] = {"entryTime": self._clock_or_none(entry), "exitTime": self._clock_or_none(leave)}
+            times: Dict[str, Any] = {
+                "entryTime": self._clock_or_none(change.entry_sent(configuration)),
+                "exitTime": self._clock_or_none(change.exit_sent(configuration)),
+            }
             key = {
                 AulaPresenceActivityType.PICKED_UP_BY: "pickup",
                 AulaPresenceActivityType.SEND_HOME: "sendHome",

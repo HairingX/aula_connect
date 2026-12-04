@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import List
 
 from .aula_calendar_models import AulaCalendarEventTimeSlotEntryIndex
+from .aula_parser import local_day
 
 EVENT_ANSWERS = ("accepted", "declined")
 """The answers a guardian gives an invitation, as Aula's portal offers them: no "tentative"."""
@@ -112,6 +113,12 @@ class AulaEventDetail:
     repeating: bool = False
     occurrence_date: date | None = None
     """The day of the occurrence Aula tells of, where it tells one."""
+
+    @property
+    def occurrence(self) -> date | None:
+        """The occurrence the event is, where it repeats: the day it starts in the institution's
+        time zone, by which Aula's portal reads and answers it; None where it does not repeat."""
+        return local_day(self.start_datetime) if self.repeating else None
 
     def invitation_of(self, institution_profile_ids: List[int]) -> AulaEventInvitation | None:
         """The invitation of one of the institution profiles; None where none is invited."""

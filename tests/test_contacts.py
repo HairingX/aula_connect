@@ -1,9 +1,11 @@
 """The children's groups, and the guardians of a group's contact list."""
 
+import asyncio
 from dataclasses import replace
 from typing import Any
 
 import pytest
+from aiohttp import web
 
 from aula_connect import AulaClient
 from aula_connect.api.aula_errors import AulaApiError
@@ -43,14 +45,12 @@ def test_no_groups_are_asked_for_without_children() -> None:
 
 
 def test_a_group_s_guardians_are_read_with_how_to_reach_them_and_their_children() -> None:
-    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], str]:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], dict[str, str]]:
         await client.login()
-        client.api.recorder.keeping_private = True
-        return await client.get_contacts(61), client.api.recorder.exchanges()[-1].url
+        return await client.get_contacts(61), aula.queries[-1]
 
-    contacts, url = _client_run(act)
-    for part in ("groupId=61", "filter=guardian", "field=name", "page=1", "order=asc"):
-        assert part in url
+    contacts, query = _client_run(act)
+    assert query.items() >= {"method": "profiles.getContactlist", "groupId": "61", "filter": "guardian", "field": "name", "page": "1", "order": "asc"}.items()
     assert contacts == [
         AulaContact(
             41,
@@ -172,6 +172,27 @@ def test_a_contact_list_reading_everything_read_is_given_once_and_then_forgotten
     assert "profiles.getContactlist" in given
     assert "profiles.getContactlist" not in again
     assert "profiles.getContactlist" not in kept and "profiles.getProfilesByLogin" in kept
+
+
+def test_a_contact_list_read_while_reading_everything_waits_is_kept_by_neither() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> list[str]:
+        waiting, going = asyncio.Event(), asyncio.Event()
+
+        async def hold(request: web.Request) -> web.StreamResponse:
+            waiting.set()
+            await going.wait()
+            return await aula._api(request)
+
+        aula.answers["notifications.getNotificationsForActiveProfile"] = hold
+        everything = asyncio.create_task(client.read_everything(START, END))
+        await waiting.wait()
+        await client.get_contacts(61)
+        kept = [exchange.endpoint for exchange in client.api.recorder.exchanges()]
+        going.set()
+        await everything
+        return kept
+
+    assert "profiles.getContactlist" not in _client_run(act)
 
 
 def test_a_contact_list_read_as_aula_answers_is_given_and_then_forgotten() -> None:

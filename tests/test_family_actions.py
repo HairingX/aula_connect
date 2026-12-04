@@ -21,6 +21,7 @@ from aula_connect.api.aula_errors import (
     MethodRefusedError,
     NoSickReportRouteError,
     SickReportRouteNotSupportedError,
+    WriteUnconfirmedError,
 )
 from aula_connect.api.aula_proxy_client import MESSAGE_MAX_LENGTH, _one_year_after
 from aula_connect.api.models.aula_presence_parser import AulaPresenceParser
@@ -717,6 +718,53 @@ def test_a_write_aula_fails_is_sent_once_and_its_error_raised() -> None:
 
     _run(arrange, act)
     assert sent == ["messaging.reply"]
+
+
+async def _dropped(request: web.Request) -> web.StreamResponse:
+    """Drop the connection without an answer, as a failing network does."""
+    assert request.transport is not None
+    request.transport.close()
+    return web.Response()
+
+
+async def _server_error(request: web.Request) -> web.StreamResponse:
+    return web.json_response({"status": {"code": 500, "message": "Server error"}}, status=500)
+
+
+async def _refusal(request: web.Request) -> web.StreamResponse:
+    return web.json_response({"status": {"code": 40, "message": "Bad request"}}, status=400)
+
+
+@pytest.mark.parametrize(("answer", "unconfirmed"), [(_dropped, True), (_server_error, True), (_refusal, False)], ids=["dropped", "server error", "refused"])
+def test_a_write_that_went_out_without_a_good_answer_is_unconfirmed_but_one_aula_refused(answer: Callable[[web.Request], Awaitable[web.StreamResponse]], unconfirmed: bool) -> None:
+    sent: list[str] = []
+
+    def arrange(aula: SimulatedAulaApi) -> None:
+        async def counted(request: web.Request) -> web.StreamResponse:
+            sent.append(request.query["method"])
+            return await answer(request)
+
+        aula.answers["messaging.reply"] = counted
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Exception:
+        with pytest.raises(AulaApiError) as raised:
+            await client.reply(7, "Hej")
+        return raised.value
+
+    error, _, _ = _run(arrange, act)
+    assert isinstance(error, WriteUnconfirmedError) is unconfirmed
+    assert sent == ["messaging.reply"]
+
+
+def test_a_write_that_cannot_reach_aula_is_not_unconfirmed() -> None:
+    async def act(client: AulaClient, child: AulaChildProfile) -> Exception:
+        client.api._apiurl = "http://127.0.0.1:1/api/v23/"
+        with pytest.raises(aiohttp.ClientConnectorError) as raised:
+            await client.reply(7, "Hej")
+        return raised.value
+
+    error, aula, _ = _run(_nothing, act)
+    assert not isinstance(error, WriteUnconfirmedError) and _written(aula) == []
 
 
 @pytest.mark.parametrize("method", sorted(WRITES))

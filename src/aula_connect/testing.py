@@ -21,6 +21,7 @@ import socket
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from types import TracebackType
+from zoneinfo import ZoneInfo
 from typing import TYPE_CHECKING, Any, Self, cast
 from urllib.parse import quote, urlencode
 
@@ -44,6 +45,9 @@ APP_REDIRECT_URI = "https://app-private.aula.dk"
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 """How a simulated server answers a request."""
+
+AULA_TIME_ZONE = ZoneInfo("Europe/Copenhagen")
+"""The time zone Aula's portal tells days in."""
 
 
 def _form(action: str, fields: dict[str, str], extra: str = "") -> str:
@@ -465,6 +469,9 @@ class SimulatedAulaApi:
         """Seconds a widget token is valid for when handed out; Aula now and then hands out one expired already."""
         self.requests: list[str] = []
         """The Aula API methods and widget paths asked for, in order."""
+        self.queries: list[dict[str, str]] = []
+        """The query of each Aula API request, in order, but for its access token; a name given more
+        than once keeps its last value."""
         self.meebook_requests: list[tuple[dict[str, str], str]] = []
         """Each request to Meebook: its query, and the session it names in the sessionuuid header."""
         self.posts: list[dict[str, object]] = [
@@ -639,6 +646,7 @@ class SimulatedAulaApi:
             return web.json_response({"status": {"code": 403, "message": "CSRF"}}, status=403)
         method = request.query.get("method", "")
         self.requests.append(method)
+        self.queries.append({name: value for name, value in request.query.items() if name != "access_token"})
         match method:
             case "profiles.getProfilesByLogin":
                 profile = {
@@ -1200,8 +1208,8 @@ class SimulatedAulaApi:
     @staticmethod
     def _occurrence(detail: dict[str, object], day: datetime.date) -> dict[str, object]:
         """The occurrence on `day` of the repeating event `detail`: its start and end moved by whole
-        days, so that its start, as written, is on `day`."""
-        shift = day - datetime.datetime.fromisoformat(str(detail["startDateTime"])).date()
+        days, so that its start is on `day` in Aula's time zone."""
+        shift = day - datetime.datetime.fromisoformat(str(detail["startDateTime"])).astimezone(AULA_TIME_ZONE).date()
         moved = {
             name: (datetime.datetime.fromisoformat(str(detail[name])) + shift).isoformat()
             for name in ("startDateTime", "endDateTime")
@@ -1487,6 +1495,10 @@ class SimulatedTabulex:
         """Whether the portal answers a sick report with a server error, taking none."""
         self.fail_after_report = False
         """Whether the portal answers a sick report it took with a server error."""
+        self.forbid_reports = False
+        """Whether the portal refuses a sick report as forbidden, taking none."""
+        self.drop_reports = False
+        """Whether the portal drops the connection of a sick report it took, without an answer."""
         self.xsrf_cookie = True
         """Whether the portal's page sets the cookie with its XSRF token."""
         self.garbled = False
@@ -1548,10 +1560,14 @@ class SimulatedTabulex:
         if request.method == "PUT" and request.path == "/api/Fravaer/MeldSygIdag/":
             sent: object = await request.json()
             cpr = cast(dict[str, object], sent).get("Cpr") if isinstance(sent, dict) else None
+            if self.forbid_reports:
+                return web.json_response({"Message": "Authorization has been denied for this request."}, status=403)
             if self.refuse_reports or not isinstance(cpr, str) or cpr not in cprs:
                 return web.json_response({"Message": "An error has occurred."}, status=500)
             self.sick_reports.append(cpr)
             self.sick_today.add(cpr)
+            if self.drop_reports and request.transport is not None:
+                request.transport.close()
             return web.json_response({"Message": "An error has occurred."}, status=500) if self.fail_after_report else web.Response(status=200)
         return web.json_response({"Message": "No HTTP resource was found that matches the request URI."}, status=404)
 

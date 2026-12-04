@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
+from .api.aula_errors import TabulexError as TabulexError, WriteUnconfirmedError
 from .api.models.aula_profile_models import AulaChildProfile
 from .capture import Recorder
 from .http import HttpResponse, HttpSession
@@ -30,10 +31,6 @@ API = "/api/"
 """Where the portal's answers are, apart from Aula's."""
 SICK = "Sygdom"
 """The reason Tabulex gives an absence for sickness."""
-
-
-class TabulexError(Exception):
-    """Tabulex could not be logged in to, or refused or failed a request; the text holds none of its data."""
 
 
 @dataclass(frozen=True)
@@ -257,15 +254,20 @@ class TabulexClient:
         """Report the child sick today, once: never sent again, and it cannot be taken back.
 
         Raises:
-            TabulexError: Tabulex refused it, or could not be reached; where no answer came, it
-                may or may not have registered it.
+            TabulexError: Tabulex could not be reached, or refused it.
+            WriteUnconfirmedError: The report went out, and no answer came, or one telling Tabulex
+                failed on its own side; it may or may not have registered it.
         """
         try:
             response = await self._http.request(
                 "PUT", f"{self._portal}/api/Fravaer/MeldSygIdag/", json={"Cpr": child.cpr}, headers=self._headers(), allow_redirects=False
             )
+        except aiohttp.ClientConnectorError as error:
+            raise TabulexError(f"Tabulex could not be reached for the sick report: {type(error).__name__}") from None
         except (aiohttp.ClientError, TimeoutError) as error:
-            raise TabulexError(f"Tabulex gave no answer to the sick report, and may or may not have registered it: {type(error).__name__}") from None
+            raise WriteUnconfirmedError(f"Tabulex gave no answer to the sick report, and may or may not have registered it: {type(error).__name__}") from None
+        if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            raise WriteUnconfirmedError(f"Tabulex answered HTTP {response.status_code} to the sick report, and may or may not have registered it")
         if response.status_code not in (HTTPStatus.OK, HTTPStatus.NO_CONTENT):
             raise TabulexError(f"Tabulex answered HTTP {response.status_code} to the sick report")
         _LOGGER.debug("Tabulex took a sick report")

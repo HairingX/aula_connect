@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -22,6 +24,19 @@ MAX_FAILURES = 50
 
 PRIVATE = frozenset({"profiles.getContactlist", "profiles.getContactParents"})
 """The methods whose answers tell other families' contact details: kept only while asked for."""
+
+_keeping_private: ContextVar[bool] = ContextVar("keeping_private", default=False)
+
+
+@contextmanager
+def keeping_private() -> Generator[None]:
+    """Keep the answers to the methods of `PRIVATE` that come within: in this task, and in those it
+    starts within, never in another that runs meanwhile."""
+    token = _keeping_private.set(True)
+    try:
+        yield
+    finally:
+        _keeping_private.reset(token)
 
 
 @dataclass(frozen=True)
@@ -59,13 +74,11 @@ class Recorder:
     """The newest answer to each request, and the newest failure of each that failed, the
     oldest forgotten first beyond `limit` and `failures`; a failure stays when a later answer
     to the same request succeeds. An answer to a method of `PRIVATE`, or its failure, is kept
-    only while `keeping_private`, until `forget_private`."""
+    only where it comes within `keeping_private`, until `forget_private`."""
 
     def __init__(self, limit: int = MAX_EXCHANGES, failures: int = MAX_FAILURES) -> None:
         self.limit = limit
         self.failures = failures
-        self.keeping_private = False
-        """Whether the answers to the methods of `PRIVATE` are kept too."""
         self._latest: OrderedDict[str, Exchange] = OrderedDict()
         self._failed: OrderedDict[str, Exchange] = OrderedDict()
 
@@ -88,7 +101,7 @@ class Recorder:
         self._keep(Exchange(method, _url(url, params), request, 0, None, _now(), error=text))
 
     def _keep(self, exchange: Exchange) -> None:
-        if exchange.endpoint in PRIVATE and not self.keeping_private:
+        if exchange.endpoint in PRIVATE and not _keeping_private.get():
             return
         key = f"{exchange.method} {exchange.url}"
         for kept, limit, keep in ((self._latest, self.limit, True), (self._failed, self.failures, exchange.failed)):

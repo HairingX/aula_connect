@@ -1,8 +1,9 @@
 """The events of Aula's calendar."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, List, Optional
+from .aula_parser import local_day
 
 @dataclass
 class AulaCalendarEventTimeSlotEntryIndex:
@@ -119,3 +120,9 @@ class AulaCalendarEvent:
     response_deadline: Optional[datetime|None] = None
     response_status: Optional[str|None] = None
     time_slot: Optional[AulaCalendarEventTimeSlot|None] = None
+
+    @property
+    def occurrence(self) -> date | None:
+        """The occurrence the event is, where it repeats: the day it starts in the institution's
+        time zone, by which Aula's portal reads and answers it; None where it does not repeat."""
+        return local_day(self.start_datetime) if self.repeating else None

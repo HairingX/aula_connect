@@ -14,7 +14,7 @@ import aiohttp
 import pytest
 
 from aula_connect import AulaClient, AulaLoginClient
-from aula_connect.api.aula_errors import NoSickReportRouteError, SickReportFinalError
+from aula_connect.api.aula_errors import NoSickReportRouteError, SickReportFinalError, WriteUnconfirmedError
 from aula_connect.api.models.aula_presence_models import AulaSickReportCheck, AulaSickReportRoute
 from aula_connect.api.models.aula_profile_models import AulaChildProfile
 from aula_connect.tabulex import (
@@ -104,13 +104,13 @@ def test_a_child_tabulex_knows_by_no_such_name_is_not_reported() -> None:
     assert isinstance(error, TabulexError) and "no child" in str(error) and tabulex.sick_reports == []
 
 
-def test_a_sick_report_tabulex_refuses_says_so_and_is_never_sent_again() -> None:
+def test_a_sick_report_tabulex_answers_with_a_server_error_may_have_registered_and_is_never_sent_again() -> None:
     def arrange(aula: SimulatedAulaApi, tabulex: SimulatedTabulex) -> None:
         _tabulex_route(aula, tabulex)
         tabulex.refuse_reports = True
 
     error, _, tabulex, _ = _run(_report, arrange)
-    assert isinstance(error, TabulexError) and "HTTP 500" in str(error)
+    assert isinstance(error, WriteUnconfirmedError) and "HTTP 500" in str(error)
     assert [request for request in tabulex.requests if request.startswith("PUT ")] == [f"PUT {SimulatedTabulex.PORTAL}/api/Fravaer/MeldSygIdag/"]
 
 
@@ -200,13 +200,43 @@ def test_without_the_xsrf_token_its_page_set_the_portal_refuses_the_api() -> Non
     assert tabulex.sick_reports == []
 
 
-def test_a_sick_report_that_gets_no_answer_says_tabulex_may_have_registered_it() -> None:
+def test_a_sick_report_that_cannot_reach_tabulex_says_it_was_not_reported() -> None:
     async def act(client: AulaClient, child: AulaChildProfile, tabulex: SimulatedTabulex) -> Any:
         async with aiohttp.ClientSession() as session:
             await TabulexClient(session, f"http://{SimulatedTabulex.PORTAL}:1").report_sick_today(TabulexChild(CPR, "Alma", "Example"))
 
     error, _, _, _ = _run(act)
-    assert isinstance(error, TabulexError) and "may or may not have registered it" in str(error)
+    assert isinstance(error, TabulexError) and not isinstance(error, WriteUnconfirmedError)
+    assert str(error).startswith("Tabulex could not be reached for the sick report")
+
+
+def test_a_sick_report_that_gets_no_answer_says_tabulex_may_have_registered_it() -> None:
+    def arrange(aula: SimulatedAulaApi, tabulex: SimulatedTabulex) -> None:
+        _tabulex_route(aula, tabulex)
+        tabulex.drop_reports = True
+
+    error, _, tabulex, _ = _run(_report, arrange)
+    assert isinstance(error, WriteUnconfirmedError) and "may or may not have registered it" in str(error)
+    assert tabulex.sick_reports != []
+
+
+def test_a_sick_report_tabulex_forbids_is_refused_not_unconfirmed() -> None:
+    def arrange(aula: SimulatedAulaApi, tabulex: SimulatedTabulex) -> None:
+        _tabulex_route(aula, tabulex)
+        tabulex.forbid_reports = True
+
+    error, _, tabulex, _ = _run(_report, arrange)
+    assert isinstance(error, TabulexError) and not isinstance(error, WriteUnconfirmedError)
+    assert "HTTP 403" in str(error) and tabulex.sick_reports == []
+
+
+def test_a_sick_report_tabulex_knows_no_child_for_is_refused_not_unconfirmed() -> None:
+    def arrange(aula: SimulatedAulaApi, tabulex: SimulatedTabulex) -> None:
+        _tabulex_route(aula, tabulex)
+        tabulex.children = [{**tabulex.children[0], "Fornavn": "Bo"}]
+
+    error, _, _, _ = _run(_report, arrange)
+    assert isinstance(error, TabulexError) and not isinstance(error, WriteUnconfirmedError)
 
 
 def test_reading_everything_reads_tabulex_and_its_answers_tell_no_cpr_nor_token(caplog: pytest.LogCaptureFixture) -> None:

@@ -42,6 +42,9 @@ MitID app to scan.
 
 Each write is sent once: never again after a failure of the network or of Aula's server, as Aula
 may have done it, only once more where Aula refused the access token, once it is renewed. A write
+that went out and got no answer, or one telling the server failed on its own side, raises
+`WriteUnconfirmedError`: it may or may not have been done, and only reading again tells. Any other
+failure - Aula not reached, or refusing it - is raised as it is, and nothing was done. A write
 is not kept with the answers (below), as it may hold what the user wrote. What Aula's portal would
 not send is refused with `ValueError`, before anything is sent.
 
@@ -78,7 +81,8 @@ not send is refused with `ValueError`, before anything is sent.
   `sick` as the portal itself tells it; `school_days(child)` whether each day of its week is a
   school day; and `report_sick_today(child)` reports it sick, once. Each request is sent as the
   portal's own app sends it, with the XSRF token the portal set; a failure raises
-  `TabulexError`, whose text holds none of Tabulex's data. Tabulex's answers are kept with
+  `TabulexError`, whose text holds none of Tabulex's data, and a sick report that went out without
+  a good answer `WriteUnconfirmedError`, as Aula's writes do. Tabulex's answers are kept with
   Aula's, and `read_everything` reads its children and their days.
 - **News feed ("Overblik").** `get_posts(profiles, limit=20)` reads the newest posts: each
   one's title, text (HTML), when it was written, whether it is important and from when to when,
@@ -135,11 +139,13 @@ not send is refused with `ValueError`, before anything is sent.
   times only where the guardian's dashboard may change them, and only what the institution
   offers. `get_presence_plan_overlap(child, day, repeat_pattern, repeat_to=None)` gives the
   period of plans a repeat would overwrite, and `delete_presence_plan_repeat(child, plan_id,
-  day)` ends a repeat from a day on. Each change needs the child's
+  day)` ends a repeat from a day on; `change.saved_in(plan, configuration)` tells whether a plan
+  read holds what the change sent, its default times and words' spacing aside. Each change needs the child's
   `has_custody_or_extended_access`. Opening hours, closed days and vacations are not checked:
   read them first.
 - **Invitations and meetings ("Kalender").** `get_event(event_id, occurrence=None)` reads one
-  event as Aula's portal does when it is opened, an occurrence of a repeating one by its day: the
+  event as Aula's portal does when it is opened, an occurrence of a repeating one by its day
+  (`occurrence` of an event listed or read: the day it starts in the institution's time zone): the
   invitations and their answers, whether it asks how many come and how many may, and a meeting's
   times, each with how many more can book it, whether the organiser blocked it, and the children
   it is booked for. `answer_event(event_id, answer, occurrence=None, adults=None, children=None)`

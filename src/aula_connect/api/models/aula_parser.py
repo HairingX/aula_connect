@@ -20,6 +20,12 @@ def now() -> datetime:
         return datetime.now().astimezone()
     return datetime.now(_time_zone)
 
+
+def local_day(at: datetime) -> date:
+    """The day `at` falls on in the institution's time zone; a time without a zone, such as an
+    all-day event's midnight, is on its own day."""
+    return at.date() if at.tzinfo is None else at.astimezone(_time_zone).date()
+
 _LOGGER = logging.getLogger(__name__)
 
 class AulaParser:

@@ -5,7 +5,7 @@ from datetime import date, time
 from enum import StrEnum
 from typing import List
 
-from .aula_presence_models import AulaPresenceActivityType
+from .aula_presence_models import AulaPresenceActivityType, AulaPresenceConfiguration, AulaPresenceModuleType
 
 
 class AulaRepeatPattern(StrEnum):
@@ -84,6 +84,53 @@ class AulaPresencePlanChange:
     repeat_to: date | None = None
     """The last day it repeats on; None for no end. Aula's portal sends a repeating plan's end
     with a day of it changed alone too."""
+
+    def entry_sent(self, configuration: AulaPresenceConfiguration) -> time | None:
+        """The entry time saving the change sends: none with no way home, nor where the guardian
+        may not change it, as the institution sets it then."""
+        if self.activity_type is None or not configuration.editable(AulaPresenceModuleType.DROP_OFF_TIME):
+            return None
+        return self.entry_time
+
+    def exit_sent(self, configuration: AulaPresenceConfiguration) -> time | None:
+        """The exit time saving the change sends: none with no way home, for a child that decides
+        itself, nor where the guardian may not change it, as the institution sets it then."""
+        if self.activity_type in (None, AulaPresenceActivityType.SELF_DECIDER):
+            return None
+        return self.exit_time if configuration.editable(AulaPresenceModuleType.PICKUP_TIMES) else None
+
+    def saved_in(self, plan: AulaPresencePlan, configuration: AulaPresenceConfiguration) -> bool:
+        """Whether `plan` holds what saving the change sends, by `configuration`: each part it
+        sends, and nothing of what it does not, such as a time the institution sets. Texts are
+        compared by their words, as Aula may trim them."""
+        kind = self.activity_type
+        sent: list[tuple[object, object]] = [
+            (_words(plan.comment), _words(self.comment)),
+            (plan.repeat_pattern or AulaRepeatPattern.NEVER, self.repeat_pattern),
+        ]
+        if self.repeat_pattern is not AulaRepeatPattern.NEVER:
+            sent.append((plan.repeat_to, self.repeat_to))
+        if kind is not None:
+            sent.append((plan.activity_type, kind))
+        for found, given in ((plan.entry_time, self.entry_sent(configuration)), (plan.exit_time, self.exit_sent(configuration))):
+            if given is not None:
+                sent.append((found, given))
+        if kind in (AulaPresenceActivityType.PICKED_UP_BY, AulaPresenceActivityType.GO_HOME_WITH):
+            sent.append((_words(plan.exit_with), _words(self.exit_with)))
+        if kind is AulaPresenceActivityType.SELF_DECIDER:
+            sent.append(((plan.self_decider_start, plan.self_decider_end), (self.self_decider_start, self.self_decider_end)))
+        spare, found_spare = self.spare_time_activity, plan.spare_time_activity
+        if spare is not None:
+            sent.append((
+                None if found_spare is None else (found_spare.start_time, found_spare.end_time, _words(found_spare.comment)),
+                (spare.start_time, spare.end_time, _words(spare.comment)),
+            ))
+        return all(found == given for found, given in sent)
+
+
+def _words(text: str | None) -> str:
+    """A text by its words, one space between each; none for none."""
+    return " ".join((text or "").split())
 
 
 @dataclass(frozen=True)

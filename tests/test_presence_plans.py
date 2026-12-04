@@ -22,6 +22,10 @@ from aula_connect.api.module import (
     AulaChildProfile,
     AulaGoHomeWithChild,
     AulaPresenceActivityType,
+    AulaPresenceConfiguration,
+    AulaPresenceModuleType,
+    AulaPresencePermission,
+    AulaPresencePlan,
     AulaPresencePlanChange,
     AulaPresencePlanOverlap,
     AulaRepeatPattern,
@@ -624,3 +628,43 @@ def test_the_simulated_answers_of_the_plans_are_in_the_types_the_library_declare
     for exchange in exchanges:
         assert mismatches(declared[exchange.endpoint], exchange.response) == [], exchange.endpoint
     assert [anomaly.detail for anomaly in client.anomalies()] == []
+
+
+def _held(**fields: Any) -> AulaPresencePlan:
+    plan = AulaPresencePlan(
+        801, 11, MONDAY, AulaPresenceActivityType.PICKED_UP_BY, clock(7), clock(15, 30), "Mor (Mor)", None, None, None, None,
+        AulaRepeatPattern.NEVER, MONDAY, None, False, True, False, False,
+    )
+    return dataclasses.replace(plan, **fields)
+
+
+def _configuration(*editable: str) -> AulaPresenceConfiguration:
+    return AulaPresenceConfiguration(11, {module: AulaPresencePermission.EDITABLE for module in editable}, pickup=True)
+
+
+def test_a_plan_holds_a_change_by_what_it_sends_and_not_a_time_the_institution_sets() -> None:
+    change = _change(comment="Mor  henter")
+    times = _configuration(AulaPresenceModuleType.PICKUP_TIMES)
+    assert change.saved_in(_held(comment=" Mor henter"), times)
+    assert not change.saved_in(_held(comment="Mor henter", exit_time=clock(16)), times)
+    assert not change.saved_in(_held(comment="Mor henter", entry_time=clock(7)), _configuration(AulaPresenceModuleType.PICKUP_TIMES, AulaPresenceModuleType.DROP_OFF_TIME))
+    assert not change.saved_in(_held(comment="Mor henter", exit_with="Far (Far)"), times)
+
+
+def test_a_plan_holds_a_change_with_no_way_home_by_its_comment_and_repeat_alone() -> None:
+    change = _change(activity_type=None, comment="Syg", repeat_pattern=AulaRepeatPattern.WEEKLY, repeat_to=FRIDAY)
+    every = _configuration(AulaPresenceModuleType.PICKUP_TIMES, AulaPresenceModuleType.DROP_OFF_TIME)
+    held = _held(activity_type=AulaPresenceActivityType.SEND_HOME, entry_time=clock(6), exit_time=clock(17), comment="Syg", repeat_pattern=AulaRepeatPattern.WEEKLY, repeat_to=FRIDAY)
+    assert change.saved_in(held, every)
+    assert not change.saved_in(dataclasses.replace(held, repeat_to=None), every)
+    assert not change.saved_in(dataclasses.replace(held, repeat_pattern=None), every)
+
+
+def test_a_plan_holds_a_self_decider_s_interval_and_a_spare_time_activity_as_sent() -> None:
+    spare = AulaSpareTimeActivity(clock(13), clock(14), "Svømning")
+    change = _change(activity_type=AulaPresenceActivityType.SELF_DECIDER, self_decider_start=clock(15), self_decider_end=clock(16), spare_time_activity=spare)
+    every = _configuration(AulaPresenceModuleType.PICKUP_TIMES, AulaPresenceModuleType.DROP_OFF_TIME)
+    held = _held(activity_type=AulaPresenceActivityType.SELF_DECIDER, entry_time=clock(8), exit_time=None, self_decider_start=clock(15), self_decider_end=clock(16), spare_time_activity=spare)
+    assert change.saved_in(held, every)
+    assert not change.saved_in(dataclasses.replace(held, self_decider_end=clock(17)), every)
+    assert not change.saved_in(dataclasses.replace(held, spare_time_activity=None), every)

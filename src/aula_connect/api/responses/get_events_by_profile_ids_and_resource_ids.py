@@ -59,7 +59,8 @@ class AulaEventData(TypedDict):
     id: int
     lesson: NotRequired[AulaLessonData | None]
     primaryResource: NotRequired[AulaPrimaryResourceData | None]
-    repeating: NotRequired[object | None]
+    repeating: NotRequired[dict[str, object] | None]
+    """How the event repeats, an object whose fields are not read; null for one that does not."""
     requiresNewAnswer: bool
     responseDeadline: NotRequired[str | None]
     responseRequired: bool

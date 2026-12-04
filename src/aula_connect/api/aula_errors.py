@@ -20,6 +20,13 @@ class AulaApiError(Exception):
     Unlike AulaCredentialError, this does NOT trigger MitID re-authentication.
     """
 
+class TabulexError(Exception):
+    """Tabulex could not be logged in to, or refused or failed a request; the text holds none of its data."""
+
+class WriteUnconfirmedError(AulaApiError, TabulexError):
+    """A change that went out to Aula, or to Tabulex, and whose answer failed: no answer came, or
+    one telling the server failed on its own side. It may or may not have been done."""
+
 class NoSickReportRouteError(Exception):
     """No way is known to report the child sick: Aula's presence module does not let its guardian,
     and no widget of the login offers it."""

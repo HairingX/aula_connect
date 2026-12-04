@@ -6,15 +6,16 @@ import asyncio
 import copy
 import json
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from datetime import date, datetime, timezone
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import pytest
 from aiohttp import web
 
-from aula_connect import AulaClient, AulaLoginClient
+from aula_connect import AulaClient, AulaLoginClient, set_time_zone
 from aula_connect.api.aula_errors import AulaApiError, MethodRefusedError, TimeSlotTakenError
 from aula_connect.api.models.aula_event_detail_parser import AulaEventDetailParser
 from aula_connect.api.module import AulaChildProfile, AulaEventDetail
@@ -630,3 +631,37 @@ def test_a_listed_event_repeats_where_aula_s_repeating_is_not_null_each_occurren
     assert listed == [
         (51, False, date(2026, 12, 18)), (53, False, date(2027, 1, 7)), (52, True, date(2026, 12, 15)), (52, True, date(2026, 12, 22))
     ]
+
+
+@pytest.fixture
+def danish_time() -> Iterator[None]:
+    set_time_zone(ZoneInfo("Europe/Copenhagen"))
+    yield
+    set_time_zone(None)
+
+
+@pytest.mark.usefixtures("danish_time")
+def test_an_occurrence_is_the_day_it_starts_in_the_institution_s_time_zone_listed_read_and_answered() -> None:
+    sent: list[list[Any]] = []
+
+    def arrange(aula: SimulatedAulaApi) -> None:
+        late = {"repeating": {"pattern": "weekly"}, "doRequestNumberOfParticipants": False}
+        _arrange(e51={**late, "startDateTime": "2026-12-15T23:30:00+00:00", "endDateTime": "2026-12-16T01:00:00+00:00"})(aula)
+        aula.events[0].update(late, startDateTime="2026-12-15T23:30:00+00:00", endDateTime="2026-12-16T01:00:00+00:00")
+        sent.append(_bodies(aula, "calendar.respondToSimpleEvent"))
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> tuple[date | None, date | None, date | None]:
+        listed = await client.get_calendar_events([child.institution_profile], datetime(2026, 12, 14, tzinfo=timezone.utc), datetime(2027, 1, 10, tzinfo=timezone.utc))
+        later = await client.get_event(51, date(2026, 12, 23))
+        assert later is not None
+        await client.answer_event(51, "accepted", date(2026, 12, 23))
+        return listed[0].occurrence, later.occurrence, listed[1].occurrence
+
+    assert _run(arrange, act)[0] == (date(2026, 12, 16), date(2026, 12, 23), None)
+    assert [body["occurrenceDateTime"] for body in sent[0]] == ["2026-12-23"]
+
+
+@pytest.mark.usefixtures("danish_time")
+def test_an_all_day_occurrence_without_a_time_zone_is_on_its_own_day() -> None:
+    data: Any = {"id": 1, "allDay": True, "startDateTime": "2026-12-16", "endDateTime": "2026-12-17", "repeating": {"pattern": "weekly"}}
+    assert AulaEventDetailParser.parse_event(data).occurrence == date(2026, 12, 16)

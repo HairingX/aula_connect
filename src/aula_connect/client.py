@@ -1,7 +1,7 @@
 """Aula read with tokens that are kept fresh: the API client and the login client together."""
 
 from collections.abc import AsyncGenerator, Awaitable, Collection, Iterable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from typing import Any, Callable, Dict, List, cast
 import asyncio
@@ -61,7 +61,7 @@ from .api.module import (
 )
 from .anomaly import Anomaly
 from .api.aula_errors import AulaApiError, AulaCredentialError, MethodRefusedError, NoSickReportRouteError, SickReportFinalError
-from .capture import PRIVATE
+from .capture import PRIVATE, keeping_private
 from .catalog_read import FOLLOWED, NO_VALUES, UNKNOWN_VALUES, Account, plan, readable, then
 from .methods import Kind, alike, known
 from .pseudonym import pseudonymised, shapes
@@ -294,12 +294,8 @@ class AulaClient:
         Raises:
             AulaCredentialError: The tokens can no longer be renewed; only a new login helps.
         """
-        recorder = self._proxy.recorder
-        recorder.keeping_private = True
-        try:
+        with keeping_private():
             return await self._read_everything(start, end)
-        finally:
-            recorder.keeping_private = False
 
     async def _read_everything(self, start: datetime.datetime, end: datetime.datetime) -> List[str]:
         """Read once all this client reads from Aula; what could not be read, and why."""
@@ -466,15 +462,10 @@ class AulaClient:
         """
         _refuse(method, params, body)
         await self._ensure_valid_token()
-        recorder = self._proxy.recorder
-        keeping = recorder.keeping_private
-        recorder.keeping_private = True
-        try:
+        with keeping_private() if method in PRIVATE else nullcontext():
             await self._proxy.custom_api_call(
                 f"?{urlencode({**params, 'method': method})}", None if body is None else json.dumps(body)
             )
-        finally:
-            recorder.keeping_private = keeping
         secrets = [self._mitid_username, self._access_token, self._refresh_token, *self._proxy.secrets(), *self._tabulex_secrets]
         answers = pseudonymised(self._proxy.recorder.exchanges(), key, secrets, reveal)
         if method in PRIVATE:

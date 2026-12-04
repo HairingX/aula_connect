@@ -148,8 +148,11 @@ def _account(aula: SimulatedAulaApi) -> None:
 
 def _read_everything(
     key: bytes = KEY, answers: dict[str, Any] | None = None, seen: bool = False, notifications: list[dict[str, object]] | None = None
-) -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi]:
-    async def run() -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi]:
+) -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi, list[Any]]:
+    """What reading everything failed to read, the answers it gave, the client and the simulated
+    Aula, and what the client's recorder held after reading, before it gave its answers."""
+
+    async def run() -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi, list[Any]]:
         async with (
             SimulatedAulaLogin() as login,
             SimulatedAulaApi(login=login) as aula,
@@ -171,18 +174,10 @@ def _read_everything(
             )
             aula.point(client.api)
             failed = await client.read_everything(START, END)
-            _RAW[client] = [exchange.response for exchange in client.api.recorder.exchanges()]
-            return failed, client.responses(key), client, aula
+            raw = [exchange.response for exchange in client.api.recorder.exchanges()]
+            return failed, client.responses(key), client, aula, raw
 
     return asyncio.run(run())
-
-
-_RAW: dict[AulaClient, list[Any]] = {}
-"""What each client's recorder held after reading everything, before it gave its answers."""
-
-
-def _raw(client: AulaClient) -> list[Any]:
-    return _RAW[client]
 
 
 def _strings(value: Any) -> list[str]:
@@ -212,7 +207,7 @@ def _same_shape(original: Any, replaced: Any) -> None:
 
 
 def test_reading_everything_reads_each_kind_once_each_event_but_a_lesson_by_its_id_the_next_birthday_too_and_no_sensitive_thread() -> None:
-    failed, _, client, aula = _read_everything()
+    failed, _, client, aula, _ = _read_everything()
     assert [line for line in failed if ": not asked, as " not in line] == []
     assert "search.findGroups: not asked, as it searches for a text" in failed
     birthdays = [exchange.url for exchange in client.api.recorder.exchanges() if "getBirthdayEvents" in exchange.url]
@@ -288,13 +283,13 @@ asked once, the items of a list after it; never a post by its id."""
 
 def test_reading_everything_never_reads_a_post_alone_as_that_may_tell_aula_it_was_read() -> None:
     notification: dict[str, object] = {"notificationId": "PostSharedWithMe:4001:Badge", "notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": 501}
-    failed, _, _, aula = _read_everything(notifications=[notification])
+    failed, _, _, aula, _ = _read_everything(notifications=[notification])
     assert "posts.getById" not in aula.requests
     assert "posts.getById: not asked, as reading a post alone may tell Aula the post was read, and it is not asked until it is known that it does not" in failed
 
 
 def test_reading_everything_asks_every_method_that_only_reads_with_the_account_s_own_ids() -> None:
-    _, _, client, aula = _read_everything()
+    _, _, client, aula, _ = _read_everything()
     urls = {exchange.endpoint: exchange.url for exchange in client.api.recorder.exchanges()}
     posts = urls["posts.getAllPosts"]
     assert "parent=profile" in posts
@@ -309,26 +304,26 @@ def test_reading_everything_says_what_aula_answered_a_method_of_the_catalog_with
     async def gone(_request: Any) -> Any:
         return web.json_response({"status": {"code": 40, "message": "Bad parameters"}, "data": None}, status=400)
 
-    failed, _, _, _ = _read_everything(answers={"posts.getAllPosts": gone})
+    failed, _, _, _, _ = _read_everything(answers={"posts.getAllPosts": gone})
     assert "posts.getAllPosts: Aula answered code 40: Bad parameters" in failed
     assert "comments.getComments: not asked, as there was nothing to ask it about" in failed
 
 
 def test_the_made_up_answers_have_every_shape_aula_was_seen_to_send_and_no_other() -> None:
-    _, export, client, _ = _read_everything()
+    _, export, client, _, _ = _read_everything()
     asked = {f"{exchange['method']} {exchange['endpoint']}" for exchange in export["exchanges"]}
     assert {request for request in KNOWN if request.split(" ", 1)[1] not in NO_VALUES} <= asked
     assert [anomaly.detail for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_SHAPE] == []
 
 
 def test_every_method_this_library_asks_is_one_the_catalog_knows_asked_with_its_verb() -> None:
-    _, _, client, _ = _read_everything()
+    _, _, client, _, _ = _read_everything()
     asked = {(exchange.endpoint, exchange.method) for exchange in client.api.recorder.exchanges() if "." in exchange.endpoint}
     assert asked and all((found := known(name)) is not None and found.verb == verb for name, verb in asked), asked
 
 
 def test_the_answers_handed_out_hold_no_one_s_name_id_or_contact_and_no_token() -> None:
-    _, export, client, _ = _read_everything()
+    _, export, client, _, raw = _read_everything()
     text = json.dumps(export, ensure_ascii=False)
     for value in PERSONAL:
         assert value not in text, value
@@ -338,17 +333,17 @@ def test_the_answers_handed_out_hold_no_one_s_name_id_or_contact_and_no_token() 
     for token in client.api.secrets():
         assert token not in text
     assert "Fortroligt" not in text
-    assert any(value in json.dumps(_raw(client), ensure_ascii=False) for value in PERSONAL)
+    assert any(value in json.dumps(raw, ensure_ascii=False) for value in PERSONAL)
 
 
 def test_the_answers_handed_out_keep_every_value_s_type_and_length() -> None:
-    _, export, client, _ = _read_everything()
-    for raw, exchange in zip(_raw(client), export["exchanges"]):
-        _same_shape(raw, exchange["response"])
+    _, export, _, _, raw = _read_everything()
+    for original, exchange in zip(raw, export["exchanges"]):
+        _same_shape(original, exchange["response"])
 
 
 def test_a_value_is_replaced_by_the_same_one_wherever_it_is() -> None:
-    _, export, _, _ = _read_everything()
+    _, export, _, _, _ = _read_everything()
     exchanges = {exchange["endpoint"]: exchange for exchange in export["exchanges"]}
     [profile] = exchanges["profiles.getProfilesByLogin"]["response"]["data"]["profiles"]
     [child] = profile["children"]
@@ -368,9 +363,9 @@ def test_a_value_is_replaced_by_the_same_one_wherever_it_is() -> None:
 
 
 def test_one_key_gives_the_same_answers_and_another_key_others() -> None:
-    _, first, _, _ = _read_everything()
-    _, again, _, _ = _read_everything()
-    _, other, _, _ = _read_everything(b"another key")
+    _, first, _, _, _ = _read_everything()
+    _, again, _, _, _ = _read_everything()
+    _, other, _, _, _ = _read_everything(b"another key")
     def answers(export: dict[str, Any]) -> list[Any]:
         return [(re.sub(r"//[^/]+", "", exchange["url"]), exchange["response"]) for exchange in export["exchanges"]]
 
@@ -379,7 +374,7 @@ def test_one_key_gives_the_same_answers_and_another_key_others() -> None:
 
 
 def test_the_answers_handed_out_say_the_api_version_and_the_type_at_each_place() -> None:
-    _, export, _, _ = _read_everything()
+    _, export, _, _, _ = _read_everything()
     assert export["aula_api_version"] == SimulatedAulaApi.VERSION
     shapes = export["shapes"]["GET presence.getDailyOverview"]
     assert shapes["data[].exitWith"] == ["str"]
@@ -536,20 +531,20 @@ def test_reading_everything_gives_up_where_only_a_new_login_helps(monkeypatch: p
 
 
 def test_reading_everything_reads_the_messages_of_every_thread_already_read_and_not_marked_sensitive() -> None:
-    _, _, client, aula = _read_everything()
+    _, _, client, aula, _ = _read_everything()
     asked = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getMessagesForThread"]
     assert aula.requests.count("messaging.getMessagesForThread") == 2
     assert [url for url in asked if "threadId=771234" in url] and [url for url in asked if "threadId=771236" in url]
 
 
 def test_reading_everything_never_asks_the_messages_of_a_thread_unread() -> None:
-    _, _, client, _ = _read_everything()
+    _, _, client, _, _ = _read_everything()
     asked = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getMessagesForThread"]
     assert asked and not [url for url in asked if "threadId=771237" in url]
 
 
 def test_reading_everything_asks_the_guardians_contact_list_of_every_group_of_the_children() -> None:
-    _, export, _, _ = _read_everything()
+    _, export, _, _, _ = _read_everything()
     asked = [exchange["url"] for exchange in export["exchanges"] if exchange["endpoint"] == "profiles.getContactlist"]
     assert len(asked) == 3
 
@@ -801,7 +796,7 @@ def test_reading_everything_looks_for_the_next_birthday_four_weeks_at_a_time_a_y
 
 
 def test_reading_everything_reads_the_marks_of_what_was_seen_again_and_tells_that_none_moved() -> None:
-    _, responses, _, _ = _read_everything()
+    _, responses, _, _, _ = _read_everything()
     marks = {mark["method"]: mark for mark in responses["read_marks"]}
     assert list(marks) == ["posts.getAllPosts", "messaging.getThreads", "notifications.getNotificationsForActiveProfile"]
     assert all(mark["moved"] == 0 for mark in marks.values())
@@ -809,7 +804,7 @@ def test_reading_everything_reads_the_marks_of_what_was_seen_again_and_tells_tha
 
 
 def test_reading_everything_tells_when_reading_the_feed_moved_when_the_posts_were_last_seen() -> None:
-    _, responses, _, _ = _read_everything(seen=True)
+    _, responses, _, _, _ = _read_everything(seen=True)
     [feed] = [mark for mark in responses["read_marks"] if mark["method"] == "posts.getAllPosts"]
     assert feed["moved"] == 1 and feed["before"] != feed["after"] and feed["seconds"] >= 0
 
@@ -818,5 +813,5 @@ def test_the_marks_of_what_was_seen_are_read_again_no_sooner_than_their_time_aft
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(read_marks, "RECHECK_AFTER", timedelta(seconds=0.5))
-    _, responses, _, _ = _read_everything()
+    _, responses, _, _, _ = _read_everything()
     assert all(mark["seconds"] >= 0.5 for mark in responses["read_marks"])

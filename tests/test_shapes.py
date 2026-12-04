@@ -206,7 +206,7 @@ def test_a_notification_of_a_post_is_a_known_shape() -> None:
 
 def test_the_responses_tell_the_shape_of_each_kind_of_notification_and_where_ids_were_seen_again() -> None:
     note: dict[str, object] = {"notificationId": "PostSharedWithMe:4001:Badge", "notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": 501}
-    _, responses, _, _ = _read_everything(notifications=[note])
+    _, responses, _, _, _ = _read_everything(notifications=[note])
     assert sorted(responses["notification_shapes"]) == ["Posts/PostSharedWithMe"]
     assert responses["notification_shapes"]["Posts/PostSharedWithMe"]["postId"] == ["int"]
     assert responses["relations"]["GET messaging.getMessagesForThread data.id"] == ["GET messaging.getThreads data.threads[].id"]
@@ -220,7 +220,7 @@ def test_the_kinds_and_relations_the_responses_tell_are_of_the_answers_with_who_
         "7654321": {"id": 7654321},
         "byChild": {"7654321": {"postId": 7654321}},
     }
-    _, responses, _, _ = _read_everything(notifications=[note])
+    _, responses, _, _, _ = _read_everything(notifications=[note])
     told = json.dumps([responses["notification_shapes"], responses["relations"]])
     assert "7654321" not in told and "Posts/PostSharedWithMe" in told
 

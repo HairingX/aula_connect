@@ -112,7 +112,8 @@ class AulaEventDetailData(TypedDict):
     primaryResource: NotRequired[AulaEventDetailResourceData | None]
     primaryResourceText: NotRequired[str | None]
     private: bool
-    repeating: NotRequired[object | None]
+    repeating: NotRequired[dict[str, object] | None]
+    """How the event repeats, an object whose fields are not read; null for one that does not."""
     responseDeadline: NotRequired[str | None]
     responseRequired: bool
     startDateTime: str
