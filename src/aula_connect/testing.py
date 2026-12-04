@@ -1359,7 +1359,14 @@ class SimulatedAulaApi:
         if not isinstance(text, str) or len(text) > 10000 or not 0 < len(re.sub(r"<[^>]*>", "", text).strip()) <= 6600:
             return self._refused()
         sent = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
-        sender = {"answerDirectlyName": self.guardian["displayName"], "fullName": self.guardian["displayName"], "metadata": ""}
+        owner = {
+            "id": self.institution["id"],
+            "isDeactivated": False,
+            "mailBoxOwnerType": "institutionProfile",
+            "portalRole": "guardian",
+            "profileId": self.guardian["profileId"],
+        }
+        sender = {"answerDirectlyName": self.guardian["displayName"], "fullName": self.guardian["displayName"], "metadata": "", "mailBoxOwner": owner}
         reply: dict[str, object] = {"id": f"r{next(self._ids)}", "messageType": "Message", "sendDateTime": sent, "sender": sender, "text": {"html": text}}
         self.messages.setdefault(cast(int, thread["id"]), []).append(reply)
         thread["latestMessage"] = {"id": reply["id"], "sendDateTime": sent, "text": {"html": text}}

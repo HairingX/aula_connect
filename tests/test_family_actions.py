@@ -444,6 +444,19 @@ def test_a_reply_is_sent_as_escaped_paragraphs_and_neither_marks_the_thread_read
     assert "Mille" not in json.dumps(client.responses(KEY), ensure_ascii=False)
 
 
+def test_a_reply_is_read_back_as_the_guardian_s_own_message() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads = [_thread(7, [101], "2026-12-01T08:00:00+00:00")]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        await client.reply(7, "Tak")
+        [thread] = await client.threads_about(child)
+        return await client.get_messages(thread)
+
+    [message], _, _ = _run(arrange, act)
+    assert message.sender is not None and (message.sender.institution_profile_id, message.sender.role) == (21, "guardian")
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [
