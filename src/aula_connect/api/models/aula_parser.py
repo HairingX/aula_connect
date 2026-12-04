@@ -157,10 +157,12 @@ class AulaParser:
 
     @staticmethod
     def _parse_datetime(value: Any, fix_timezone: bool) -> datetime:
-        """`value` as a datetime, one Aula sends with a zone in the institution's; datetime.min for None.
+        """The datetime `value` tells; datetime.min for None.
 
-        With `fix_timezone`, its clock time is taken as the institution's, for a time Aula sends
-        as UTC that is the institution's local time.
+        A text with a time is moved to the institution's time zone, a date is midnight without a
+        zone, and a datetime is kept as it is. With `fix_timezone`, the clock time of a text is
+        taken as the institution's, for a time Aula sends as UTC that is the institution's local
+        time.
         """
         newval = AulaParser._parse_nullable_datetime(value, fix_timezone)
         if newval is None: return datetime.min
