@@ -41,8 +41,11 @@ MitID app to scan.
 > tried once against a real account, treat it as untested.
 
 Each write is sent once: never again after a failure of the network or of Aula's server, as Aula
-may have done it, only once more where Aula refused the access token, once it is renewed. A write
-that went out and got no answer, or one telling the server failed on its own side, raises
+may have done it, only once more where Aula refused the access token, once it is renewed. That
+holds at the HTTP layer too: aiohttp sends a PUT or DELETE again by itself when its connection
+breaks, so the library's own sessions, Tabulex's among them, carry the middleware `sent_once`
+(`aula_connect.http`), which raises `NotResentError` instead; Aula's writes are POSTs, which
+aiohttp never sends again. A write that went out and got no answer, or one telling the server failed on its own side, raises
 `WriteUnconfirmedError`: it may or may not have been done, and only reading again tells. Any other
 failure - Aula not reached, or refusing it - is raised as it is, and nothing was done. A write
 is not kept with the answers (below), as it may hold what the user wrote. What Aula's portal would

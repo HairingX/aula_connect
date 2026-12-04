@@ -20,6 +20,32 @@ DEFAULT_TIMEOUT = 30.0
 MAX_REDIRECTS = 30
 REDIRECTS = (301, 302, 303, 307, 308)
 
+READS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+"""The methods that only read, and may be sent again."""
+
+
+class NotResentError(aiohttp.ClientError):
+    """A request that changes something lost its connection after it may have gone out; it was
+    not sent again."""
+
+
+async def sent_once(request: aiohttp.ClientRequest, handler: aiohttp.ClientHandlerType) -> aiohttp.ClientResponse:
+    """Send a request that changes something exactly once, as a session's middleware.
+
+    aiohttp sends a PUT or DELETE again, on a new connection, when the connection breaks after it
+    went out; that could make a change twice. A broken connection is raised here as
+    `NotResentError` instead, which aiohttp does not send again. A request that never connected
+    raises as it does, as it was not sent.
+    """
+    try:
+        return await handler(request)
+    except aiohttp.ClientConnectorError:
+        raise
+    except (aiohttp.ClientOSError, aiohttp.ServerDisconnectedError) as error:
+        if request.method in READS:
+            raise
+        raise NotResentError(f"The connection broke after the {request.method} may have gone out: {type(error).__name__}") from error
+
 
 @dataclass(frozen=True, repr=False)
 class SentRequest:

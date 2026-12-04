@@ -28,6 +28,7 @@ import aiohttp
 from bs4 import BeautifulSoup, Tag
 from yarl import URL
 
+from .http import sent_once
 from .pseudonym import Pseudonymiser, shapes
 
 _LOGGER = logging.getLogger(__name__)
@@ -234,12 +235,13 @@ def app_headers(session: aiohttp.ClientSession, host: str) -> dict[str, str]:
 
 
 def probe_session(connector: aiohttp.BaseConnector | None = None) -> aiohttp.ClientSession:
-    """A session for the probe, with cookies of its own, sent back as they were set.
+    """A session for the probe, with cookies of its own, sent back as they were set, and every
+    request that changes something sent exactly once.
 
     A service such as Tabulex's portal sets its session in base64 cookies, which aiohttp's
     default jar would send back quoted, and the service fails to read.
     """
-    return aiohttp.ClientSession(connector=connector, cookie_jar=aiohttp.CookieJar(quote_cookie=False))
+    return aiohttp.ClientSession(connector=connector, cookie_jar=aiohttp.CookieJar(quote_cookie=False), middlewares=(sent_once,))
 
 
 def under(host: str, domains: Sequence[str]) -> bool:

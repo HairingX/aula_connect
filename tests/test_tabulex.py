@@ -217,7 +217,7 @@ def test_a_sick_report_that_gets_no_answer_says_tabulex_may_have_registered_it()
 
     error, _, tabulex, _ = _run(_report, arrange)
     assert isinstance(error, WriteUnconfirmedError) and "may or may not have registered it" in str(error)
-    assert tabulex.sick_reports != []
+    assert tabulex.sick_reports == [CPR]
 
 
 def test_a_sick_report_tabulex_forbids_is_refused_not_unconfirmed() -> None:
