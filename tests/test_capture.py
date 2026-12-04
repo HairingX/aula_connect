@@ -663,6 +663,7 @@ def test_reading_refuses_a_method_that_does_not_only_get(method: str) -> None:
         ("profiles.markOnboardingCompleted", None, "it changes Aula"),
         ("messaging.getUnknownThing", None, "is not known"),
         ("calendar.updateSomething", None, "is not known"),
+        ("calendar.getSomethingNew", {"from": "x"}, "asked only with GET, without a body"),
     ],
 )
 def test_reading_refuses_what_the_catalog_says_is_not_asked_so_and_asks_aula_nothing(method: str, body: dict[str, Any] | None, says: str) -> None:

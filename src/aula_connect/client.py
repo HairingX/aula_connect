@@ -436,8 +436,8 @@ class AulaClient:
         """Ask Aula's API `method` with `params`, and give its answer as `responses` gives one.
 
         A method `aula_connect.methods` knows is asked as it is known to be: with GET, or with POST
-        and `body` as JSON; one it does not know is asked where it is named as one that gets,
-        "<area>.get<What>" or "<area>.find<What>". Never asked are a method that changes Aula, nor
+        and `body` as JSON; one it does not know is asked with GET, without a body, where it is
+        named as one that gets, "<area>.get<What>" or "<area>.find<What>". Never asked are a method that changes Aula, nor
         what may be marked sensitive - the text of messages and secure documents. `reveal` keeps
         the values under the keys it names as Aula sent them, or all the answer where it is True;
         the MitID username and every token are hidden all the same.
@@ -910,6 +910,8 @@ def _refuse(method: str, params: dict[str, str], body: dict[str, Any] | None) ->
             raise MethodRefusedError(f"{method!r} is asked with {found.verb}, {'with' if body is None else 'without'} a body")
     elif not re.fullmatch(r"[a-z]+\.(get|find)[A-Z][A-Za-z]*", method) or re.search("messag|secure", method, re.IGNORECASE):
         raise MethodRefusedError(f"{method!r} is not known, nor named as a method that only gets")
+    elif body is not None:
+        raise MethodRefusedError(f"{method!r} is not known, and is asked only with GET, without a body")
     if {"method", "access_token"} & {name.lower() for name in [*params, *(body or {})]}:
         raise MethodRefusedError("params and body must not name a method or a token")
 
