@@ -25,10 +25,9 @@ from .widget_probe import NOT_FOLLOWED, app_headers, log_in
 _LOGGER = logging.getLogger(__name__)
 
 PORTAL = "https://foraeldre.tabulex.net"
-
+"""The parent portal, where the login from Aula ends."""
 API = "/api/"
 """Where the portal's answers are, apart from Aula's."""
-"""The parent portal, where the login from Aula ends."""
 SICK = "Sygdom"
 """The reason Tabulex gives an absence for sickness."""
 
