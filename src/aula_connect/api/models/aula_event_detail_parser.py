@@ -144,10 +144,8 @@ class AulaEventDetailParser(AulaParser):
                     ("child", child) if (child := parse._profile_id(answer, "concerningProfile")) is not None else ("answer", parse._parse_int(answer.get("id")))
                     for answer in here
                 }
-                booked_for = [
-                    child for answer in here
-                    if (child := parse._profile_id(answer, "concerningProfile")) is not None and answer.get("instProfile") is not None
-                ]
+                # Aula's portal takes an answer naming the child as its time, whoever booked it or blocked it.
+                booked_for = [child for answer in here if (child := parse._profile_id(answer, "concerningProfile")) is not None]
                 times.append(
                     AulaEventTime(
                         index=index,

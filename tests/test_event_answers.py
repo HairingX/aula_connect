@@ -170,6 +170,22 @@ def test_an_answer_that_names_no_child_and_no_one_who_booked_is_read_as_a_time_b
     assert (meeting.has_time_slots, meeting.bookings, meeting.time_slots[0].times[0].blocked) == (True, [], True)
 
 
+def test_an_answer_that_names_the_child_and_no_one_who_booked_is_the_child_s_time_as_the_portal_takes_it() -> None:
+    meeting = copy.deepcopy(MEETING)
+    _answers(meeting).append(_answer(3, 1, CHILD, None))
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> AulaEventDetail | None:
+        with pytest.raises(ValueError, match="move it"):
+            await client.book_meeting_time(53, child, 62, 0)
+        return await client.get_event(53)
+
+    event, aula, _ = _run(_arrange(e53=meeting), act)
+    booking, booked = event.booking_for(CHILD), event.booked_time(CHILD)
+    assert booking is not None and booked is not None
+    assert (booked[0].id, booked[1].index, booked[1].blocked, booked[1].start_datetime) == (61, 1, True, booking.time.start_datetime)
+    assert _written(aula) == []
+
+
 def test_each_time_of_a_meeting_tells_its_room_whom_it_is_booked_for_and_its_place() -> None:
     async def act(client: AulaClient, child: AulaChildProfile) -> AulaEventDetail | None:
         return await client.get_event(53)
