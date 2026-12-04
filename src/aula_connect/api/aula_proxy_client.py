@@ -1157,7 +1157,11 @@ class AulaProxyClient:
         await self._write("presence.updateStatusByInstitutionProfileIds", {"institutionProfileIds": [child.id], "status": int(status)})
 
     async def get_posts(self, profiles: List[AulaProfile], limit: int = 20) -> AulaPosts:
-        """The newest posts of the news feed, `limit` of them, for the guardian and the children."""
+        """The newest posts of the news feed, `limit` of them, for the guardian and the children.
+
+        Reading them moves Aula's date of when the guardian last saw the feed to now; the posts
+        stay unread, and their notifications stay.
+        """
         ids = dict.fromkeys(
             [own.id for profile in profiles for own in profile.institution_profiles]
             + [child.id for profile in profiles for child in profile.children]

@@ -438,14 +438,16 @@ class AulaClient:
 
         A method `aula_connect.methods` knows is asked as it is known to be: with GET, or with POST
         and `body` as JSON; one it does not know is asked with GET, without a body, where it is
-        named as one that gets, "<area>.get<What>" or "<area>.find<What>". Never asked are a method that changes Aula, nor
-        what may be marked sensitive - the text of messages and secure documents. `reveal` keeps
-        the values under the keys it names as Aula sent them, or all the answer where it is True;
-        the MitID username and every token are hidden all the same.
+        named as one that gets, "<area>.get<What>" or "<area>.find<What>". Never asked are a
+        method that changes Aula, nor what may be marked sensitive - the text of messages and
+        secure documents. `reveal` keeps the values under the keys it names as Aula sent them, or
+        all the answer where it is True; the MitID username and every token are hidden all the
+        same.
 
         Raises:
             MethodRefusedError: The method is never asked, in any case, it is asked with the
-                other verb, or `params` or `body` names a method or a token.
+                other verb, it is not known and is given a body, or `params` or `body` names a
+                method or a token.
         """
         _refuse(method, params, body)
         await self._ensure_valid_token()
@@ -670,7 +672,11 @@ class AulaClient:
                 await tabulex.school_days(child)
 
     async def get_posts(self, profiles: List[AulaProfile], limit: int = 20) -> AulaPosts:
-        """The newest posts of the news feed, `limit` of them, and when the guardian last saw them."""
+        """The newest posts of the news feed, `limit` of them, and when the guardian last saw them.
+
+        Reading them moves Aula's date of when the guardian last saw the feed to now; the posts
+        stay unread, and their notifications stay.
+        """
         await self._ensure_valid_token()
         return await self._proxy.get_posts(profiles, limit)
 
