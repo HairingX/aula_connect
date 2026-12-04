@@ -473,7 +473,7 @@ class AulaProxyClient:
                 profiles = self._parse("profiles", AulaProfileParser.parse_profiles_response, responsedata)
                 break
             if response.status_code == HTTPStatus.GONE:
-                msg = f"API was expected at {self._apiurl} but responded with HTTP 410. The integration will automatically try a newer version and everything may work fine."
+                msg = f"API was expected at {self._apiurl} but responded with HTTP 410. The client tries the next version."
                 _LOGGER.debug(msg)
                 self.api_version += 1
                 if self.api_version - int(API_VERSION) > 10:
@@ -1845,8 +1845,8 @@ class AulaProxyClient:
                 if ttl <= 0:
                     _LOGGER.warning(
                         "Aula returned widget %s JWT with non-positive TTL (exp: %s, now: %s, age: %.0fs). "
-                        "Widget call will likely fail. This is a known Aula server-side issue — "
-                        "the integration cannot work around it.",
+                        "Widget call will likely fail. This is a known Aula server-side issue, "
+                        "which the client cannot work around.",
                         widgetid, token.expires_at.isoformat(), now.isoformat(), -ttl,
                     )
                 else:

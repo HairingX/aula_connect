@@ -106,7 +106,7 @@ class AulaParser:
 
         Returns None when the value is missing or cannot be interpreted as an
         int. Use for fields whose type/presence is not yet confirmed against the
-        real API, so a surprising value cannot crash parsing (see issue #10)."""
+        real API, so a surprising value cannot crash parsing."""
         if value is None: return None
         if isinstance(value, bool): return None  # bools are ints in Python; reject them
         if isinstance(value, int): return value
@@ -157,10 +157,10 @@ class AulaParser:
 
     @staticmethod
     def _parse_datetime(value: Any, fix_timezone: bool) -> datetime:
-        """
-        args:
-        - value: the value to parse
-        - fix_timezone: whether to fix the timezone or not (Aula sometimes send timezone +00:00 for dates which has timezone corrected time)
+        """`value` as a datetime, one Aula sends with a zone in the institution's; datetime.min for None.
+
+        With `fix_timezone`, its clock time is taken as the institution's, for a time Aula sends
+        as UTC that is the institution's local time.
         """
         newval = AulaParser._parse_nullable_datetime(value, fix_timezone)
         if newval is None: return datetime.min
