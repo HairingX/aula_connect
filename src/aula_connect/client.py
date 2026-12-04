@@ -462,14 +462,14 @@ class AulaClient:
         """
         _refuse(method, params, body)
         await self._ensure_valid_token()
-        with keeping_private() if method in PRIVATE else nullcontext():
+        with keeping_private() if method in PRIVATE else nullcontext() as scope:
             await self._proxy.custom_api_call(
                 f"?{urlencode({**params, 'method': method})}", None if body is None else json.dumps(body)
             )
         secrets = [self._mitid_username, self._access_token, self._refresh_token, *self._proxy.secrets(), *self._tabulex_secrets]
         answers = pseudonymised(self._proxy.recorder.exchanges(), key, secrets, reveal)
-        if method in PRIVATE:
-            self._proxy.recorder.forget_private()
+        if scope is not None:
+            self._proxy.recorder.forget_private(scope)
         return [answer for answer in answers if answer["endpoint"] == method][-1]
 
     def responses(self, key: bytes) -> dict[str, Any]:

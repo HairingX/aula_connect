@@ -6,7 +6,7 @@ from collections import OrderedDict
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -25,16 +25,21 @@ MAX_FAILURES = 50
 PRIVATE = frozenset({"profiles.getContactlist", "profiles.getContactParents"})
 """The methods whose answers tell other families' contact details: kept only while asked for."""
 
-_keeping_private: ContextVar[bool] = ContextVar("keeping_private", default=False)
+class PrivateScope:
+    """Where answers to the methods of `PRIVATE` are kept: one `keeping_private` context."""
+
+
+_keeping_private: ContextVar[PrivateScope | None] = ContextVar("keeping_private", default=None)
 
 
 @contextmanager
-def keeping_private() -> Generator[None]:
+def keeping_private() -> Generator[PrivateScope]:
     """Keep the answers to the methods of `PRIVATE` that come within: in this task, and in those it
-    starts within, never in another that runs meanwhile."""
-    token = _keeping_private.set(True)
+    starts within, never in another that runs meanwhile; they are kept as this scope's."""
+    scope = PrivateScope()
+    token = _keeping_private.set(scope)
     try:
-        yield
+        yield scope
     finally:
         _keeping_private.reset(token)
 
@@ -58,6 +63,8 @@ class Exchange:
     """The answer's headers, those of one name joined by ", "."""
     error: str | None = None
     """What went wrong where no answer came, with every secret in it redacted."""
+    scope: PrivateScope | None = field(default=None, compare=False, repr=False)
+    """The `keeping_private` context an answer to a method of `PRIVATE` was kept in."""
 
     @property
     def endpoint(self) -> str:
@@ -74,7 +81,7 @@ class Recorder:
     """The newest answer to each request, and the newest failure of each that failed, the
     oldest forgotten first beyond `limit` and `failures`; a failure stays when a later answer
     to the same request succeeds. An answer to a method of `PRIVATE`, or its failure, is kept
-    only where it comes within `keeping_private`, until `forget_private`."""
+    only where it comes within `keeping_private`, until `forget_private` forgets it."""
 
     def __init__(self, limit: int = MAX_EXCHANGES, failures: int = MAX_FAILURES) -> None:
         self.limit = limit
@@ -101,8 +108,11 @@ class Recorder:
         self._keep(Exchange(method, _url(url, params), request, 0, None, _now(), error=text))
 
     def _keep(self, exchange: Exchange) -> None:
-        if exchange.endpoint in PRIVATE and not _keeping_private.get():
-            return
+        if exchange.endpoint in PRIVATE:
+            scope = _keeping_private.get()
+            if scope is None:
+                return
+            exchange = replace(exchange, scope=scope)
         key = f"{exchange.method} {exchange.url}"
         for kept, limit, keep in ((self._latest, self.limit, True), (self._failed, self.failures, exchange.failed)):
             if keep:
@@ -117,10 +127,11 @@ class Recorder:
         failed = [exchange for exchange in self._failed.values() if exchange not in latest]
         return sorted(latest + failed, key=lambda exchange: exchange.at)
 
-    def forget_private(self) -> None:
-        """Forget every answer and failure kept of a method of `PRIVATE`."""
+    def forget_private(self, scope: PrivateScope | None = None) -> None:
+        """Forget the answers and failures kept of a method of `PRIVATE`: those `scope` kept, or
+        every one without it."""
         for kept in (self._latest, self._failed):
-            for key in [key for key, exchange in kept.items() if exchange.endpoint in PRIVATE]:
+            for key in [key for key, exchange in kept.items() if exchange.endpoint in PRIVATE and (scope is None or exchange.scope is scope)]:
                 del kept[key]
 
     def clear(self) -> None:

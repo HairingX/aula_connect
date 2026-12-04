@@ -9,6 +9,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
 import pytest
@@ -29,6 +30,7 @@ from aula_connect.tabulex import (
     parse_school_days,
 )
 from aula_connect.capture import Recorder
+from aula_connect.http import HttpSession
 from aula_connect.testing import SimulatedAulaApi, SimulatedTabulex
 
 CPR = "1234567890"
@@ -204,6 +206,18 @@ def test_a_sick_report_that_cannot_reach_tabulex_says_it_was_not_reported() -> N
     async def act(client: AulaClient, child: AulaChildProfile, tabulex: SimulatedTabulex) -> Any:
         async with aiohttp.ClientSession() as session:
             await TabulexClient(session, f"http://{SimulatedTabulex.PORTAL}:1").report_sick_today(TabulexChild(CPR, "Alma", "Example"))
+
+    error, _, _, _ = _run(act)
+    assert isinstance(error, TabulexError) and not isinstance(error, WriteUnconfirmedError)
+    assert str(error).startswith("Tabulex could not be reached for the sick report")
+
+
+def test_a_sick_report_whose_connection_times_out_says_it_was_not_reported() -> None:
+    async def act(client: AulaClient, child: AulaChildProfile, tabulex: SimulatedTabulex) -> Any:
+        async with aiohttp.ClientSession() as session:
+            portal = TabulexClient(session, f"http://{SimulatedTabulex.PORTAL}")
+            with patch.object(HttpSession, "request", side_effect=aiohttp.ConnectionTimeoutError("Connection timeout to host")):
+                await portal.report_sick_today(TabulexChild(CPR, "Alma", "Example"))
 
     error, _, _, _ = _run(act)
     assert isinstance(error, TabulexError) and not isinstance(error, WriteUnconfirmedError)

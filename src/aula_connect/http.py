@@ -30,7 +30,7 @@ class NotResentError(aiohttp.ClientError):
 
 
 async def sent_once(request: aiohttp.ClientRequest, handler: aiohttp.ClientHandlerType) -> aiohttp.ClientResponse:
-    """Send a request that changes something exactly once, as a session's middleware.
+    """Send a request that changes something at most once, as a session's middleware.
 
     aiohttp sends a PUT or DELETE again, on a new connection, when the connection breaks after it
     went out; that could make a change twice. A broken connection is raised here as

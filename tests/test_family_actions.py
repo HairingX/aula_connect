@@ -10,6 +10,7 @@ import time
 from collections.abc import Awaitable, Callable
 from datetime import date, time as clock, timedelta
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
 import pytest
@@ -32,11 +33,13 @@ from aula_connect.api.module import (
     AulaPresenceStatus,
     AulaSickReportRoute,
     AulaVacationDay,
+    AulaVacationRequestDetail,
 )
 from aula_connect.api.responses.get_presence_configuration_by_child_ids_response import AulaGetPresenceConfigurationByChildIdsResponse
 from aula_connect.api.responses.get_vacation_announcements_by_children_response import AulaGetVacationAnnouncementsByChildrenResponse
 from aula_connect.api.responses.get_vacation_registration_response_response import AulaGetVacationRegistrationResponseResponse
 from aula_connect.api.responses.get_vacation_registrations_by_children_response import AulaGetVacationRegistrationsByChildrenResponse
+from aula_connect.http import HttpSession
 from aula_connect.testing import SimulatedAulaApi
 
 from response_types import mismatches
@@ -360,6 +363,25 @@ def test_an_answer_the_portal_would_not_send_is_refused_and_nothing_sent(fields:
 
     _, aula, _ = _run(_request(**fields), act)
     assert _written(aula) == []
+
+
+@pytest.mark.parametrize(
+    ("times_required", "sent", "found", "answered"),
+    [
+        (True, AulaVacationDay(MONDAY, True, clock(8), clock(15)), AulaVacationDay(MONDAY, True, clock(8, 0, 30), clock(15)), True),
+        (True, AulaVacationDay(MONDAY, True, clock(8), clock(15)), AulaVacationDay(MONDAY, True, clock(9), clock(15)), False),
+        (False, AulaVacationDay(MONDAY, True, clock(8), clock(15)), AulaVacationDay(MONDAY, True, None, None), True),
+        (True, AulaVacationDay(MONDAY, False, clock(8), clock(15)), AulaVacationDay(MONDAY, False, None, None), True),
+        (True, AulaVacationDay(MONDAY, False), AulaVacationDay(MONDAY, True, clock(8), clock(15)), False),
+        (True, AulaVacationDay(MONDAY + timedelta(days=1), False), AulaVacationDay(MONDAY, False), False),
+    ],
+    ids=["times_to_the_minute", "another_time", "times_not_asked", "not_coming", "another_answer", "another_day"],
+)
+def test_a_day_is_answered_in_a_request_by_what_answering_it_sends(
+    times_required: bool, sent: AulaVacationDay, found: AulaVacationDay, answered: bool
+) -> None:
+    request = AulaVacationRequestDetail(501, 11, MONDAY, MONDAY + timedelta(days=4), None, times_required, False, None, [found])
+    assert sent.answered_in(request) is answered
 
 
 def test_a_vacation_request_aula_tells_nothing_of_is_not_answered() -> None:
@@ -760,6 +782,23 @@ def test_a_write_that_cannot_reach_aula_is_not_unconfirmed() -> None:
     async def act(client: AulaClient, child: AulaChildProfile) -> Exception:
         client.api._apiurl = "http://127.0.0.1:1/api/v23/"
         with pytest.raises(aiohttp.ClientConnectorError) as raised:
+            await client.reply(7, "Hej")
+        return raised.value
+
+    error, aula, _ = _run(_nothing, act)
+    assert not isinstance(error, WriteUnconfirmedError) and _written(aula) == []
+
+
+def test_a_write_whose_connection_times_out_is_not_unconfirmed() -> None:
+    send = HttpSession._send
+
+    async def timing_out(self: HttpSession, method: str, url: str, *args: Any) -> Any:
+        if "messaging.reply" in url:
+            raise aiohttp.ConnectionTimeoutError("Connection timeout to host")
+        return await send(self, method, url, *args)
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Exception:
+        with patch.object(HttpSession, "_send", timing_out), pytest.raises(aiohttp.ConnectionTimeoutError) as raised:
             await client.reply(7, "Hej")
         return raised.value
 

@@ -205,3 +205,31 @@ def test_a_contact_list_read_as_aula_answers_is_given_and_then_forgotten() -> No
     answer, kept = _client_run(act)
     assert answer["endpoint"] == "profiles.getContactlist" and "Sam Sample" not in str(answer)
     assert "profiles.getContactlist" not in kept
+
+
+def test_a_contact_list_read_as_aula_answers_forgets_none_that_reading_everything_keeps_meanwhile() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str]]:
+        holding, going = asyncio.Event(), asyncio.Event()
+        asked = 0
+
+        async def hold_the_second(request: web.Request) -> web.StreamResponse:
+            nonlocal asked
+            asked += 1
+            if asked == 2:
+                holding.set()
+                await going.wait()
+            return await aula._api(request)
+
+        aula.answers["notifications.getNotificationsForActiveProfile"] = hold_the_second
+        everything = asyncio.create_task(client.read_everything(START, END))
+        await holding.wait()
+        kept = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "profiles.getContactlist"]
+        params = {"groupId": "61", "filter": "guardian", "field": "name", "page": "1", "order": "desc"}
+        await client.read("profiles.getContactlist", params, b"k" * 32)
+        going.set()
+        await everything
+        given = [exchange["url"] for exchange in client.responses(b"k" * 32)["exchanges"] if exchange["endpoint"] == "profiles.getContactlist"]
+        return kept, given
+
+    kept, given = _client_run(act)
+    assert kept and len(given) == len(kept)

@@ -1,5 +1,7 @@
 """A child's vacations a guardian registered, and the institution's requests to say whether a child comes."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date, time
 from typing import List
@@ -52,6 +54,21 @@ class AulaVacationDay:
     entry_time: time | None = None
     exit_time: time | None = None
 
+    def sends_times(self, request: AulaVacationRequestDetail) -> bool:
+        """Whether answering `request` with this day sends its entry and exit times: where the
+        child comes and the request asks for them."""
+        return bool(self.is_coming) and request.is_presence_times_required
+
+    def answered_in(self, request: AulaVacationRequestDetail) -> bool:
+        """Whether `request`'s answer holds this day as answering it with the day sends it: whether
+        the child comes, and its entry and exit times to the minute where they are sent."""
+        found = next((day for day in request.days if day.day == self.day), None)
+        if found is None or found.is_coming != self.is_coming:
+            return False
+        if not self.sends_times(request):
+            return True
+        return (_minute(found.entry_time), _minute(found.exit_time)) == (_minute(self.entry_time), _minute(self.exit_time))
+
 
 @dataclass
 class AulaVacationRequestDetail:
@@ -68,3 +85,7 @@ class AulaVacationRequestDetail:
     comment: str | None
     days: List[AulaVacationDay]
     """The days as answered, as Aula lists them."""
+
+
+def _minute(value: time | None) -> time | None:
+    return None if value is None else value.replace(second=0, microsecond=0)

@@ -236,7 +236,7 @@ def app_headers(session: aiohttp.ClientSession, host: str) -> dict[str, str]:
 
 def probe_session(connector: aiohttp.BaseConnector | None = None) -> aiohttp.ClientSession:
     """A session for the probe, with cookies of its own, sent back as they were set, and every
-    request that changes something sent exactly once.
+    request that changes something sent at most once.
 
     A service such as Tabulex's portal sets its session in base64 cookies, which aiohttp's
     default jar would send back quoted, and the service fails to read.

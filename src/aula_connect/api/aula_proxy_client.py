@@ -955,14 +955,15 @@ class AulaProxyClient:
                 its own side; it may or may not have been done.
             ConnectionError: The access token could not be renewed, or Aula refused it once
                 renewed.
-            aiohttp.ClientConnectorError: Aula could not be reached; nothing went out.
+            aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError: Aula could not be
+                reached; nothing went out.
         """
         url = f"{self._apiurl}?method={api_method}"
 
         async def send() -> HttpResponse:
             try:
                 return await self._session.post(url, json=body, headers=self._json_headers(), record=False)
-            except aiohttp.ClientConnectorError:
+            except (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError):
                 raise
             except (aiohttp.ClientError, TimeoutError) as error:
                 raise WriteUnconfirmedError(f"No answer came to {api_method}: {type(error).__name__}") from None
@@ -1372,7 +1373,7 @@ class AulaProxyClient:
             if day.is_coming is None:
                 raise ValueError(f"{day.day.isoformat()} is not answered")
             entry, leave = "", ""
-            if day.is_coming and request.is_presence_times_required:
+            if day.sends_times(request):
                 if day.entry_time is None or day.exit_time is None:
                     raise ValueError(f"{day.day.isoformat()} needs its entry and exit times")
                 if day.entry_time >= day.exit_time:

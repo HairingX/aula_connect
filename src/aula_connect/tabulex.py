@@ -262,7 +262,7 @@ class TabulexClient:
             response = await self._http.request(
                 "PUT", f"{self._portal}/api/Fravaer/MeldSygIdag/", json={"Cpr": child.cpr}, headers=self._headers(), allow_redirects=False
             )
-        except aiohttp.ClientConnectorError as error:
+        except (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError) as error:
             raise TabulexError(f"Tabulex could not be reached for the sick report: {type(error).__name__}") from None
         except (aiohttp.ClientError, TimeoutError) as error:
             raise WriteUnconfirmedError(f"Tabulex gave no answer to the sick report, and may or may not have registered it: {type(error).__name__}") from None
