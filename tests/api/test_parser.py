@@ -1,8 +1,16 @@
-from datetime import date, datetime, time, timedelta, timezone
+import time as clock
+from collections.abc import Iterator
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from typing import Self
+from zoneinfo import ZoneInfo
 
 import pytest
 
+from aula_connect.api.models import aula_parser
 from aula_connect.api.models.aula_parser import AulaParser, now, set_time_zone
+
+# Copenhagen's rules, written out so that the system needs no time-zone database for them.
+_COPENHAGEN_RULES = "CET-1CEST,M3.5.0,M10.5.0/3"
 from aula_connect.api.utils.list_utils import list_without_none
 
 
@@ -105,6 +113,39 @@ def test_a_time_aula_sends_as_utc_is_read_in_the_institutions_zone() -> None:
     finally:
         set_time_zone(None)
     assert now().tzinfo is not None
+
+
+class _Winter(datetime):
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> Self:
+        winter = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
+        return cls.fromtimestamp(winter.timestamp(), tz)
+
+
+@pytest.fixture
+def in_copenhagen_in_winter(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The system's zone is Copenhagen's, and the clock says December."""
+    monkeypatch.setattr(aula_parser, "datetime", _Winter)
+    monkeypatch.setenv("TZ", _COPENHAGEN_RULES)
+    clock.tzset()
+    try:
+        yield
+    finally:
+        monkeypatch.undo()
+        clock.tzset()
+        set_time_zone(None)
+
+
+@pytest.mark.parametrize("zone", [None, ZoneInfo("Europe/Copenhagen")], ids=["system", "set"])
+@pytest.mark.usefixtures("in_copenhagen_in_winter")
+def test_a_summer_time_read_in_winter_takes_the_summer_offset(zone: tzinfo | None) -> None:
+    set_time_zone(zone)
+    assert now().utcoffset() == timedelta(hours=1)
+    midnight = AulaParser._parse_datetime("2027-04-14T22:00:00+00:00", fix_timezone=False)
+    assert (midnight.date(), midnight.hour, midnight.utcoffset()) == (date(2027, 4, 15), 0, timedelta(hours=2))
+    morning = AulaParser._parse_datetime("2026-10-02T08:00:00+00:00", fix_timezone=True)
+    assert (morning.hour, morning.utcoffset()) == (8, timedelta(hours=2))
+    assert morning == datetime(2026, 10, 2, 6, 0, tzinfo=timezone.utc)
 
 
 def test_none_is_left_out_of_a_list() -> None:
