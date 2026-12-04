@@ -568,6 +568,9 @@ class SimulatedAulaApi:
         }
         """What Aula answers each other method of its catalog that only reads with, by its name; an
         empty list where none is given."""
+        self.failing_writes: dict[str, bool] = {}
+        """Writes Aula answers with a server error, by the Aula API method, such as
+        "calendar.addVacation": True where it does the write first, False where it does nothing."""
         self.answers: dict[str, Handler] = {}
         """Answers that replace the API's own: by the Aula API method, such as "presence.getDailyOverview",
         or by the method and path of a widget's request, such as "GET /aulaapi/relatedweekplan/all"."""
@@ -753,7 +756,13 @@ class SimulatedAulaApi:
                     body: object = await request.json()
                 except ValueError:
                     return self._refused()
-                return self._write(method, cast(dict[str, Any], body)) if isinstance(body, dict) else self._refused()
+                if not isinstance(body, dict):
+                    return self._refused()
+                failing = self.failing_writes.get(method)
+                if failing is False:
+                    return self._failed()
+                written = self._write(method, cast(dict[str, Any], body))
+                return self._failed() if failing and written.status == 200 else written
             case "posts.getAllPosts":
                 answer = self._ok({"posts": self.posts, "hasMorePosts": False, "profileLastSeenPostDate": self.posts_last_seen})
                 if self.reading_posts_sees_them:
@@ -797,6 +806,11 @@ class SimulatedAulaApi:
     def _refused() -> web.Response:
         """Aula's answer to parameters or a body it does not take."""
         return web.json_response({"status": {"code": 40, "message": ""}, "data": None}, status=400)
+
+    @staticmethod
+    def _failed() -> web.Response:
+        """Aula's answer where it fails on its own side."""
+        return web.json_response({"status": {"code": 500, "message": "Internal Server Error"}, "data": None}, status=500)
 
     def _with_status(self, overview: dict[str, object]) -> dict[str, object]:
         profile = cast(dict[str, object], overview.get("institutionProfile") or {})
@@ -1463,7 +1477,9 @@ class SimulatedTabulex:
         self.sick_reports: list[str] = []
         """The CPR number of each sick report the portal took, in order."""
         self.refuse_reports = False
-        """Whether the portal answers a sick report with a server error."""
+        """Whether the portal answers a sick report with a server error, taking none."""
+        self.fail_after_report = False
+        """Whether the portal answers a sick report it took with a server error."""
         self.xsrf_cookie = True
         """Whether the portal's page sets the cookie with its XSRF token."""
         self.garbled = False
@@ -1529,7 +1545,7 @@ class SimulatedTabulex:
                 return web.json_response({"Message": "An error has occurred."}, status=500)
             self.sick_reports.append(cpr)
             self.sick_today.add(cpr)
-            return web.Response(status=200)
+            return web.json_response({"Message": "An error has occurred."}, status=500) if self.fail_after_report else web.Response(status=200)
         return web.json_response({"Message": "No HTTP resource was found that matches the request URI."}, status=404)
 
     def point(self, client: AulaClient) -> AulaClient:

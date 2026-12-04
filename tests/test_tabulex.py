@@ -114,6 +114,20 @@ def test_a_sick_report_tabulex_refuses_says_so_and_is_never_sent_again() -> None
     assert [request for request in tabulex.requests if request.startswith("PUT ")] == [f"PUT {SimulatedTabulex.PORTAL}/api/Fravaer/MeldSygIdag/"]
 
 
+def test_a_sick_report_tabulex_takes_and_answers_with_an_error_is_told_as_sick_after() -> None:
+    def arrange(aula: SimulatedAulaApi, tabulex: SimulatedTabulex) -> None:
+        _tabulex_route(aula, tabulex)
+        tabulex.fail_after_report = True
+
+    async def act(client: AulaClient, child: AulaChildProfile, tabulex: SimulatedTabulex) -> Any:
+        with pytest.raises(TabulexError):
+            await client.report_sick(child)
+        return (await client.check_sick_report(child)).sick_today
+
+    sick, _, tabulex, _ = _run(act, arrange)
+    assert sick is True and len(tabulex.sick_reports) == 1
+
+
 def test_a_sick_report_through_tabulex_cannot_be_taken_back() -> None:
     async def act(client: AulaClient, child: AulaChildProfile, tabulex: SimulatedTabulex) -> Any:
         await client.undo_sick(child)

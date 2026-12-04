@@ -60,3 +60,8 @@ def test_the_gallery_is_asked_of_the_children_alone_as_aula_s_portal_asks_it_for
     [media] = then("gallery.getAlbums", [{"id": 7}], ACCOUNT)
     for params in (albums, media[1]):
         assert [value for name, value in params if name == "filterInstProfileIds[]"] == ["11"]
+
+
+def test_the_guardians_contact_list_of_every_group_given_is_asked_its_first_page() -> None:
+    asked = [dict(params) for method, params in plan(dataclasses.replace(ACCOUNT, contact_groups=[61, 62])) if method == "profiles.getContactlist"]
+    assert [(found["groupId"], found["page"], found["filter"]) for found in asked] == [("61", "1", "guardian"), ("62", "1", "guardian")]

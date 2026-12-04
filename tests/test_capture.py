@@ -90,6 +90,7 @@ def _account(aula: SimulatedAulaApi) -> None:
         "id": 771234,
         "latestMessage": {"id": "m88123", "sendDateTime": "2026-12-28T08:00:00+00:00", "text": text},
         "regardingChildren": [],
+        "read": True,
         "recipients": [],
         "sensitive": False,
         "subject": "Tur for Alma",
@@ -98,7 +99,7 @@ def _account(aula: SimulatedAulaApi) -> None:
         thread,
         {**thread, "id": 771235, "sensitive": True},
         {**thread, "id": 771236},
-        {**thread, "id": 771237},
+        {**thread, "id": 771237, "read": False},
     ]
     aula.messages = {
         771234: [{"id": "m88123", "messageType": "Message", "sendDateTime": "2026-12-28T08:00:00+00:00", "sender": teacher, "text": text}],
@@ -170,13 +171,18 @@ def _read_everything(
             )
             aula.point(client.api)
             failed = await client.read_everything(START, END)
+            _RAW[client] = [exchange.response for exchange in client.api.recorder.exchanges()]
             return failed, client.responses(key), client, aula
 
     return asyncio.run(run())
 
 
+_RAW: dict[AulaClient, list[Any]] = {}
+"""What each client's recorder held after reading everything, before it gave its answers."""
+
+
 def _raw(client: AulaClient) -> list[Any]:
-    return [exchange.response for exchange in client.api.recorder.exchanges()]
+    return _RAW[client]
 
 
 def _strings(value: Any) -> list[str]:
@@ -219,7 +225,6 @@ def test_reading_everything_reads_each_kind_once_each_event_but_a_lesson_by_its_
         "messaging.getThreads",
         "messaging.getMessagesForThread",
         "messaging.getMessagesForThread",
-        "messaging.getMessagesForThread",
         "notifications.getNotificationsForActiveProfile",
         "calendar.getEventsByProfileIdsAndResourceIds",
         "calendar.getEventById",
@@ -231,6 +236,7 @@ def test_reading_everything_reads_each_kind_once_each_event_but_a_lesson_by_its_
         "easyiq",
         "aulaToken.getAulaToken",
         "minuddannelse",
+        "groups.getGroupsByContext",
         *CATALOG,
         "posts.getAllPosts",
         "messaging.getThreads",
@@ -247,7 +253,6 @@ CATALOG = [
     "gallery.getAlbums",
     "gallery.getMedia",
     "gallery.getMediaById",
-    "groups.getGroupsByContext",
     "CalendarFeed.getFeedConfigurations",
     "CalendarFeed.getPolicyAnswer",
     "messaging.getCommonInboxes",
@@ -273,6 +278,8 @@ CATALOG = [
     "calendar.geteventsbygroupid",
     "groups.getGroupById",
     "groups.getMembershipsLight",
+    "profiles.getContactlist",
+    "profiles.getContactlist",
     "profiles.getContactlist",
 ]
 """Every method of the catalog that only reads and is not read for a model, nor for staff, each
@@ -308,8 +315,8 @@ def test_reading_everything_says_what_aula_answered_a_method_of_the_catalog_with
 
 
 def test_the_made_up_answers_have_every_shape_aula_was_seen_to_send_and_no_other() -> None:
-    _, _, client, _ = _read_everything()
-    asked = {f"{exchange.method} {exchange.endpoint}" for exchange in client.api.recorder.exchanges()}
+    _, export, client, _ = _read_everything()
+    asked = {f"{exchange['method']} {exchange['endpoint']}" for exchange in export["exchanges"]}
     assert {request for request in KNOWN if request.split(" ", 1)[1] not in NO_VALUES} <= asked
     assert [anomaly.detail for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_SHAPE] == []
 
@@ -528,9 +535,23 @@ def test_reading_everything_gives_up_where_only_a_new_login_helps(monkeypatch: p
         asyncio.run(run())
 
 
-def test_reading_everything_reads_the_messages_of_every_thread_not_marked_sensitive() -> None:
-    _, _, _, aula = _read_everything()
-    assert aula.requests.count("messaging.getMessagesForThread") == 3
+def test_reading_everything_reads_the_messages_of_every_thread_already_read_and_not_marked_sensitive() -> None:
+    _, _, client, aula = _read_everything()
+    asked = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getMessagesForThread"]
+    assert aula.requests.count("messaging.getMessagesForThread") == 2
+    assert [url for url in asked if "threadId=771234" in url] and [url for url in asked if "threadId=771236" in url]
+
+
+def test_reading_everything_never_asks_the_messages_of_a_thread_unread() -> None:
+    _, _, client, _ = _read_everything()
+    asked = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getMessagesForThread"]
+    assert asked and not [url for url in asked if "threadId=771237" in url]
+
+
+def test_reading_everything_asks_the_guardians_contact_list_of_every_group_of_the_children() -> None:
+    _, export, _, _ = _read_everything()
+    asked = [exchange["url"] for exchange in export["exchanges"] if exchange["endpoint"] == "profiles.getContactlist"]
+    assert len(asked) == 3
 
 
 def _client_run[T](act: Callable[[AulaClient, SimulatedAulaApi], Awaitable[T]]) -> T:

@@ -115,6 +115,32 @@ def test_a_child_aulas_presence_module_lets_the_guardian_report_sick_is_reported
     assert _written(aula) == ["presence.updateStatusByInstitutionProfileIds"] * 2
 
 
+@pytest.mark.parametrize("does_it", [True, False], ids=["after doing it", "without doing it"])
+def test_a_write_the_simulated_aula_is_told_to_fail_is_answered_with_a_server_error(does_it: bool) -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        _overview(AulaPresenceStatus.NOT_PRESENT)(aula)
+        aula.failing_writes["presence.updateStatusByInstitutionProfileIds"] = does_it
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        with pytest.raises(AulaApiError):
+            await client.report_sick(child)
+
+    _, aula, _ = _run(arrange, act)
+    assert _written(aula) == ["presence.updateStatusByInstitutionProfileIds"]
+    assert (aula.presence_statuses.get(11) == AulaPresenceStatus.SICK.value) is does_it
+
+
+def test_a_write_the_simulated_aula_refuses_is_refused_though_it_is_told_to_fail_after_doing_it() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.failing_writes["calendar.deleteEvent"] = True
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.api.custom_api_call("?method=calendar.deleteEvent", "{}")
+
+    answer, _, _ = _run(arrange, act)
+    assert answer["status"]["code"] == 40
+
+
 def test_taking_back_a_report_of_a_child_aula_does_not_tell_as_sick_sends_nothing() -> None:
     async def act(client: AulaClient, child: AulaChildProfile) -> None:
         with pytest.raises(ValueError, match="not reported sick"):
@@ -472,6 +498,41 @@ def test_threads_are_found_by_their_ids_in_one_pass_from_the_newest_page_until_a
     assert none == {}
     assert aula.requests.count("messaging.getThreads") == 1 + 4
     assert "messaging.getMessagesForThread" not in aula.requests
+
+
+def test_the_threads_about_a_child_and_those_wanted_from_further_back_read_the_newest_page_once() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads_per_page = 2
+        aula.threads = [
+            _thread(1, [101], "2026-12-01T08:00:00+00:00"),
+            _thread(2, [101], "2026-12-02T08:00:00+00:00"),
+            _thread(3, [102], "2026-12-03T08:00:00+00:00"),
+            _thread(4, [101], "2026-12-04T08:00:00+00:00"),
+            _thread(5, [101], "2026-12-05T08:00:00+00:00"),
+        ]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return [thread.id for thread in await client.threads_about(child, [5, 3, 1])]
+
+    found, aula, client = _run(arrange, act)
+    assert found == [2, 1, 5]
+    pages = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getThreads"]
+    assert aula.requests.count("messaging.getThreads") == 3
+    assert any("page=0" in url for url in pages)
+
+
+def test_a_newest_page_already_read_is_not_read_again_to_find_threads() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads_per_page = 2
+        aula.threads = [_thread(n, [101], "2026-12-01T08:00:00+00:00") for n in range(1, 6)]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        first = await client.get_message_thread_page(0)
+        return await client.find_threads([1, 3], first=first)
+
+    found, aula, _ = _run(arrange, act)
+    assert sorted(found) == [1, 3]
+    assert aula.requests.count("messaging.getThreads") == 2
 
 
 def test_the_threads_are_read_a_page_at_a_time_by_its_number_each_saying_whether_more_follow() -> None:

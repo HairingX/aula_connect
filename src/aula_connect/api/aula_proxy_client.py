@@ -860,16 +860,19 @@ class AulaProxyClient:
         """The newest page of the user's message threads."""
         return (await self.get_message_thread_page(0)).threads
 
-    async def find_threads(self, thread_ids: Iterable[int], pages: int = 10) -> Dict[int, AulaMessageThread]:
+    async def find_threads(
+        self, thread_ids: Iterable[int], pages: int = 10, first: AulaMessageThreadPage | None = None
+    ) -> Dict[int, AulaMessageThread]:
         """The threads `thread_ids` from the list of the user's threads, by id, the list read a page
         at a time from the newest, as Aula's portal does when it is scrolled, until every one is
         found, Aula has no more or `pages` were read; one not among them is left out. Nothing of a
-        thread's messages is read but the newest, as the list has it."""
+        thread's messages is read but the newest, as the list has it. `first`, the newest page
+        where it was read already, is not read again."""
         missing = set(thread_ids)
         found: Dict[int, AulaMessageThread] = {}
         for page in range(pages):
             if not missing: break
-            read = await self.get_message_thread_page(page)
+            read = first if page == 0 and first is not None else await self.get_message_thread_page(page)
             for thread in read.threads:
                 if thread.id in missing:
                     missing.discard(thread.id)
@@ -1568,18 +1571,26 @@ class AulaProxyClient:
             AulaPresencePlanParser.parse_go_home_with_response, [],
         )
 
-    async def threads_about(self, child: AulaChildProfile) -> List[AulaMessageThread]:
-        """The threads of the newest page that are about the child, the one with the newest message first."""
-        about = [
-            thread for thread in await self.get_message_threads()
-            if any(regarding.profile_id == child.profile_id for regarding in thread.regarding_children)
-        ]
+    async def threads_about(
+        self, child: AulaChildProfile, wanted: Iterable[int] = (), pages: int = 10
+    ) -> List[AulaMessageThread]:
+        """The threads of the newest page that are about the child, the one with the newest message
+        first, then those of `wanted` about the child that are not among them, as `find_threads`
+        finds them within `pages`, the newest page read once."""
+        first = await self.get_message_thread_page(0)
+
+        def regards(thread: AulaMessageThread) -> bool:
+            return any(regarding.profile_id == child.profile_id for regarding in thread.regarding_children)
 
         def newest(thread: AulaMessageThread) -> datetime:
             at = thread.latest_message.send_datetime if thread.latest_message is not None else thread.started_datetime
             return at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
 
-        return sorted(about, key=newest, reverse=True)
+        about = sorted(filter(regards, first.threads), key=newest, reverse=True)
+        missing = set(wanted) - {thread.id for thread in about}
+        if missing:
+            about += filter(regards, (await self.find_threads(missing, pages, first)).values())
+        return about
 
     async def reply(self, thread_id: int, text: str) -> str | None:
         """Send `text` to everyone still in the thread `thread_id`, from the user's own inbox; the

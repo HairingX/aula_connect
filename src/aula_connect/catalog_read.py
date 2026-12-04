@@ -1,8 +1,8 @@
 """What of Aula's catalog of methods that only read is asked once, and with what.
 
 The values are those a maintained client of Aula's API sends each method; the ids are the
-account's own: its children's institution profiles, the guardian's own, the institutions' codes
-and the children's main groups.
+account's own: its children's institution profiles, the guardian's own, the institutions' codes,
+the children's main groups, and every group of theirs for its contact list.
 """
 
 from __future__ import annotations
@@ -39,6 +39,8 @@ class Account:
     """The children's main groups' ids."""
     start: datetime.date
     end: datetime.date
+    contact_groups: Sequence[int] = ()
+    """The ids of every group the children are in, whose guardians' contact lists are asked."""
 
 
 NO_VALUES = {
@@ -133,11 +135,14 @@ def plan(account: Account) -> list[tuple[str, Params]]:
             ("calendar.geteventsbygroupid", (("groupId", str(group)), ("start", day), ("end", last))),
             ("groups.getGroupById", (("groupId", str(group)),)),
             ("groups.getMembershipsLight", (("groupId", str(group)),)),
-            (
-                "profiles.getContactlist",
-                (("groupId", str(group)), ("filter", "guardian"), ("field", "name"), ("page", "1"), ("order", "asc")),
-            ),
         ]
+    asked += [
+        (
+            "profiles.getContactlist",
+            (("groupId", str(group)), ("filter", "guardian"), ("field", "name"), ("page", "1"), ("order", "asc")),
+        )
+        for group in account.contact_groups
+    ]
     return asked
 
 

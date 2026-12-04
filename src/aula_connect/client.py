@@ -61,6 +61,7 @@ from .api.module import (
 )
 from .anomaly import Anomaly
 from .api.aula_errors import AulaApiError, AulaCredentialError, MethodRefusedError, NoSickReportRouteError, SickReportFinalError
+from .capture import PRIVATE
 from .catalog_read import FOLLOWED, NO_VALUES, UNKNOWN_VALUES, Account, plan, readable, then
 from .methods import Kind, alike, known
 from .pseudonym import pseudonymised, shapes
@@ -273,16 +274,18 @@ class AulaClient:
 
         `start` and `end` bound the calendar events, each but a lesson read by its id too, the
         birthdays, weekly plans and newsletters, and
-        the next birthday from `start` is looked for too, four weeks a request, a year at most; the messages of every thread of the
-        newest page are read as well, but for those Aula marks sensitive, which the client never
-        reads. Then each other method of the catalog that only reads is asked once about the
+        the next birthday from `start` is looked for too, four weeks a request, a year at most; the
+        messages of every thread of the newest page already read by its own read mark are read as
+        well, but for those Aula marks sensitive, which the client never reads; never those of a
+        thread unread. Then each other method of the catalog that only reads is asked once about the
         account's children, institutions and groups, and the first items of a list it answers
         with, such as albums, one by one; never a post read alone, as it may tell Aula the post
         was seen. Reading the news feed moves Aula's date of when the guardian last saw it, though
         its posts stay unread and their notifications stay. Last, each answer that holds marks of
         what the user has seen - the news feed, the message threads and the notifications - is
         asked again, `read_marks.RECHECK_AFTER` after it was first at the least, to tell whether
-        reading moved a mark; `responses` holds what it told.
+        reading moved a mark; `responses` holds what it told. The answers telling other families'
+        contact details are kept until `responses` has given them, and those of no other read.
 
         Returns:
             What could not be read, each with its error, and each method of the catalog that only
@@ -291,6 +294,15 @@ class AulaClient:
         Raises:
             AulaCredentialError: The tokens can no longer be renewed; only a new login helps.
         """
+        recorder = self._proxy.recorder
+        recorder.keeping_private = True
+        try:
+            return await self._read_everything(start, end)
+        finally:
+            recorder.keeping_private = False
+
+    async def _read_everything(self, start: datetime.datetime, end: datetime.datetime) -> List[str]:
+        """Read once all this client reads from Aula; what could not be read, and why."""
         failed: List[str] = []
         self._read_marks = []
 
@@ -311,7 +323,7 @@ class AulaClient:
         institutions = {child.institution_profile.id: child.institution_profile for child in children}
         await read("daily overviews", partial(self.get_daily_overviews, profiles))
         found = await read("message threads", self.get_message_threads) or []
-        for thread in [thread for thread in found if not thread.sensitive]:
+        for thread in [thread for thread in found if thread.read and not thread.sensitive]:
             await read("messages", partial(self.get_messages, thread))
         await read("notifications", partial(self.get_notifications, children))
         for institution in institutions.values():
@@ -373,6 +385,8 @@ class AulaClient:
         failed: List[str],
     ) -> None:
         """Ask once each method of the catalog that only reads, not asked already, and say why of any left."""
+        main = {child.main_group.id for child in children if child.main_group.id}
+        groups: Dict[int, List[AulaGroup]] = await read("groups", partial(self.get_groups, list(children))) or {}
         account = Account(
             children=sorted({child.id for child in children}),
             own=sorted({own.id for profile in profiles for own in profile.institution_profiles}),
@@ -380,9 +394,10 @@ class AulaClient:
                 {*(own.id for profile in profiles for own in profile.institution_profiles), *(child.id for child in children)}
             ),
             institutions=sorted({child.institution_code for child in children}),
-            groups=sorted({child.main_group.id for child in children if child.main_group.id}),
+            groups=sorted(main),
             start=start.date(),
             end=end.date(),
+            contact_groups=sorted(main | {group.id for found in groups.values() for group in found}),
         )
         before = {exchange.endpoint for exchange in self._proxy.recorder.exchanges()}
         queue = [(method, params) for method, params in plan(account) if method not in before]
@@ -442,7 +457,7 @@ class AulaClient:
         method that changes Aula, nor what may be marked sensitive - the text of messages and
         secure documents. `reveal` keeps the values under the keys it names as Aula sent them, or
         all the answer where it is True; the MitID username and every token are hidden all the
-        same.
+        same. An answer telling other families' contact details is forgotten once given.
 
         Raises:
             MethodRefusedError: The method is never asked, in any case, it is asked with the
@@ -451,11 +466,19 @@ class AulaClient:
         """
         _refuse(method, params, body)
         await self._ensure_valid_token()
-        await self._proxy.custom_api_call(
-            f"?{urlencode({**params, 'method': method})}", None if body is None else json.dumps(body)
-        )
+        recorder = self._proxy.recorder
+        keeping = recorder.keeping_private
+        recorder.keeping_private = True
+        try:
+            await self._proxy.custom_api_call(
+                f"?{urlencode({**params, 'method': method})}", None if body is None else json.dumps(body)
+            )
+        finally:
+            recorder.keeping_private = keeping
         secrets = [self._mitid_username, self._access_token, self._refresh_token, *self._proxy.secrets(), *self._tabulex_secrets]
         answers = pseudonymised(self._proxy.recorder.exchanges(), key, secrets, reveal)
+        if method in PRIVATE:
+            self._proxy.recorder.forget_private()
         return [answer for answer in answers if answer["endpoint"] == method][-1]
 
     def responses(self, key: bytes) -> dict[str, Any]:
@@ -465,10 +488,12 @@ class AulaClient:
         The MitID username and every token the client holds are hidden wherever they are. The
         answers are listed with Aula's API version, the type at each place of each kind of answer
         and of each kind of notification, and where the ids of an answer equal those of another:
-        the places only, never the values.
+        the places only, never the values. The answers telling other families' contact details
+        are forgotten once given.
         """
         secrets = [self._mitid_username, self._access_token, self._refresh_token, *self._proxy.secrets(), *self._tabulex_secrets]
         exchanges = pseudonymised(self._proxy.recorder.exchanges(), key, secrets)
+        self._proxy.recorder.forget_private()
         kinds: dict[str, dict[str, set[str]]] = {}
         for exchange in exchanges:
             found = kinds.setdefault(f"{exchange['method']} {exchange['endpoint']}", {})
@@ -519,11 +544,13 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.get_message_thread_page(page)
 
-    async def find_threads(self, thread_ids: Iterable[int], pages: int = 10) -> Dict[int, AulaMessageThread]:
+    async def find_threads(
+        self, thread_ids: Iterable[int], pages: int = 10, first: AulaMessageThreadPage | None = None
+    ) -> Dict[int, AulaMessageThread]:
         """The user's threads `thread_ids` by id, from beyond the newest page too; see
         `AulaProxyClient.find_threads`."""
         await self._ensure_valid_token()
-        return await self._proxy.find_threads(thread_ids, pages)
+        return await self._proxy.find_threads(thread_ids, pages, first)
 
     async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
         """A thread of the user's by its id, from beyond the newest page too; see
@@ -831,10 +858,13 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.get_go_home_with(child)
 
-    async def threads_about(self, child: AulaChildProfile) -> List[AulaMessageThread]:
-        """The threads of the newest page that are about the child, the one with the newest message first."""
+    async def threads_about(
+        self, child: AulaChildProfile, wanted: Iterable[int] = (), pages: int = 10
+    ) -> List[AulaMessageThread]:
+        """The threads of the newest page that are about the child, the one with the newest message
+        first, and those of `wanted` about it from further back; see `AulaProxyClient.threads_about`."""
         await self._ensure_valid_token()
-        return await self._proxy.threads_about(child)
+        return await self._proxy.threads_about(child, wanted, pages)
 
     async def get_groups(self, children: List[AulaChildProfile]) -> Dict[int, List[AulaGroup]]:
         """The groups each child is in, by the child's id; see `AulaProxyClient.get_groups`."""

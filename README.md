@@ -163,14 +163,17 @@ not send is refused with `ValueError`, before anything is sent.
   name, each with the children they are a guardian of and what they let Aula show of how to reach
   them - address, phone numbers and email, left out where Aula says the user may not see them -
   read 20 at a time as Aula's portal does. They hold other families' personal data: what reads
-  them keeps them no longer than it shows them.
+  them keeps them no longer than it shows them, and the client keeps no answer of them but those
+  `read_everything` and `read` read, until `responses` or `read` has given them.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
-  `threads_about(child)` those about the child, the newest first;
+  `threads_about(child, wanted=())` those about the child, the newest first, then those of
+  `wanted` about it found further back, the newest page read once;
   `get_message_thread_page(page)` the page of threads by its number, 0 the newest, with `more`
   saying whether Aula has more after it, as Aula's portal reads on when its list is scrolled to
   the bottom; `find_thread(thread_id)` a
   thread by its id from further back too, the list read a page at a time as Aula's portal does,
-  and `find_threads(thread_ids)` several, the list read once until all are found; `get_messages(thread)` a
+  and `find_threads(thread_ids, first=None)` several, the list read once until all are found,
+  `first` a newest page read already and not read again; `get_messages(thread)` a
   thread's newest page of messages, each sender with their role (`employee`, `guardian` or
   `child`) - a thread marked sensitive is never read, as Aula asks for it to be read in Aula
   alone. `reply(thread_id, text)` sends plain text to everyone still in a thread, as HTML
@@ -225,7 +228,7 @@ A client keeps the newest answer to each request it sends Aula and its widgets, 
 and when it came, and the newest failure of each request that failed - an error's status, or an
 error in place of an answer, such as a timeout - even where a later answer succeeded. It keeps
 them in memory only, 200 answers and 50 failures at most, and never a request's headers nor a
-write. To see
+write, nor a contact list (below). To see
 what Aula sends, read everything once and take the answers with who someone is replaced:
 
 ```python
@@ -260,8 +263,10 @@ The MitID username and every token the client holds are hidden wherever they sta
 a request for a token answers, and any value under a key of a secret, a cookie among them, or that
 looks like a token: a text becomes as many "x", a number as many 9s.
 
-The messages of every thread on the newest page are read, but not those of a thread Aula marks
-sensitive, which the client never reads.
+The messages of every thread on the newest page already read by its own read mark are read, but
+never those of a thread unread, nor of one Aula marks sensitive, which the client never reads. The
+guardians' contact list of every group of the children is read, its first page, and kept only
+until `responses` has given it, replaced as every answer is.
 
 `client.anomalies(since=None)` names what Aula sent that the client does not know or could not
 read, each `Anomaly` once with its `kind`, its `detail` and when it was `last_seen`, the latest
@@ -289,10 +294,12 @@ or a `body` that name a method or a token.
 `SimulatedAulaLogin` answers the whole login chain - Aula's OAuth, UniLogin, NemLog-in and a
 simulated MitID - and `SimulatedAulaApi` Aula's API and its widgets, with the data a test gives
 it, and keeps what the writes above change, refusing a body Aula's portal would not send as Aula
-does, with HTTP 400 and code 40; it lists the threads a page of `threads_per_page` at a time,
+does, with HTTP 400 and code 40; `failing_writes` makes it answer a write, by its method, with
+HTTP 500, after doing it (True) or without doing it (False); it lists the threads a page of `threads_per_page` at a time,
 each page saying whether more follow. `SimulatedTabulex` answers IST's and Tabulex's login chain,
 the portal's API and another widget's service under made-up host names, reached through its own
-`session()` only. Each checks the cookies, tokens and proofs the real one checks, and takes a
+`session()` only; `refuse_reports` makes it answer a sick report with HTTP 500 without taking it,
+and `fail_after_report` after taking it. Each checks the cookies, tokens and proofs the real one checks, and takes a
 `mitid_connect.testing.Network` that gives each answer a latency and fails a share of them, for
 stress tests.
 

@@ -13,7 +13,7 @@ from aula_connect.api.module import AulaContact, AulaContactChild, AulaGroup
 from aula_connect.api.responses.common_data import AulaStatusData
 from aula_connect.testing import SimulatedAulaApi
 
-from test_capture import _client_run
+from test_capture import END, START, _client_run
 
 STATUS: AulaStatusData = {"code": 0, "message": "OK"}
 
@@ -45,6 +45,7 @@ def test_no_groups_are_asked_for_without_children() -> None:
 def test_a_group_s_guardians_are_read_with_how_to_reach_them_and_their_children() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], str]:
         await client.login()
+        client.api.recorder.keeping_private = True
         return await client.get_contacts(61), client.api.recorder.exchanges()[-1].url
 
     contacts, url = _client_run(act)
@@ -147,3 +148,39 @@ def test_the_simulated_aula_refuses_groups_of_another_child_and_a_contact_list_i
             await client.get_contacts(61, "child")
 
     _client_run(act)
+
+
+def test_reading_a_contact_list_keeps_nothing_of_it_in_the_recorder() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> list[str]:
+        await client.login()
+        await client.get_contacts(61)
+        return [exchange.endpoint for exchange in client.api.recorder.exchanges()]
+
+    kept = _client_run(act)
+    assert "profiles.getProfilesByLogin" in kept
+    assert "profiles.getContactlist" not in kept
+
+
+def test_a_contact_list_reading_everything_read_is_given_once_and_then_forgotten() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[str], list[str], list[str]]:
+        await client.read_everything(START, END)
+        given = [exchange["endpoint"] for exchange in client.responses(b"k" * 32)["exchanges"]]
+        again = [exchange["endpoint"] for exchange in client.responses(b"k" * 32)["exchanges"]]
+        return given, again, [exchange.endpoint for exchange in client.api.recorder.exchanges()]
+
+    given, again, kept = _client_run(act)
+    assert "profiles.getContactlist" in given
+    assert "profiles.getContactlist" not in again
+    assert "profiles.getContactlist" not in kept and "profiles.getProfilesByLogin" in kept
+
+
+def test_a_contact_list_read_as_aula_answers_is_given_and_then_forgotten() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[dict[str, Any], list[str]]:
+        await client.login()
+        params = {"groupId": "61", "filter": "guardian", "field": "name", "page": "1", "order": "asc"}
+        answer = await client.read("profiles.getContactlist", params, b"k" * 32)
+        return answer, [exchange.endpoint for exchange in client.api.recorder.exchanges()]
+
+    answer, kept = _client_run(act)
+    assert answer["endpoint"] == "profiles.getContactlist" and "Sam Sample" not in str(answer)
+    assert "profiles.getContactlist" not in kept
