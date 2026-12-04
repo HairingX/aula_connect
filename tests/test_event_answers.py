@@ -328,6 +328,47 @@ def test_a_repeating_event_is_answered_for_the_occurrence_on_its_day_or_for_the_
     assert [body["occurrenceDateTime"] for body in sent[0]] == ["2026-12-18", None]
 
 
+def test_a_later_occurrence_of_a_repeating_event_is_read_and_answered_for_its_own_day() -> None:
+    sent: list[list[Any]] = []
+
+    def arrange(aula: SimulatedAulaApi) -> None:
+        _arrange(e51={"repeating": {"pattern": "weekly"}, "doRequestNumberOfParticipants": False})(aula)
+        sent.append(_bodies(aula, "calendar.respondToSimpleEvent"))
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> list[datetime]:
+        occurrence = await client.get_event(51, date(2026, 12, 25))
+        series = await client.get_event(51)
+        assert occurrence is not None and series is not None
+        await client.answer_event(51, "accepted", date(2026, 12, 25))
+        return [occurrence.start_datetime, occurrence.end_datetime, series.start_datetime]
+
+    times, _, _ = _run(arrange, act)
+    assert times == [
+        datetime(2026, 12, 25, 8, tzinfo=timezone.utc),
+        datetime(2026, 12, 25, 12, tzinfo=timezone.utc),
+        datetime(2026, 12, 18, 8, tzinfo=timezone.utc),
+    ]
+    assert [body["occurrenceDateTime"] for body in sent[0]] == ["2026-12-25"]
+
+
+def test_an_occurrence_aula_tells_of_another_day_than_asked_is_not_answered() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        _arrange(e51={"repeating": {"pattern": "weekly"}})(aula)
+
+        async def series(request: web.Request) -> web.StreamResponse:
+            query = {name: value for name, value in request.query.items() if name != "occurrenceDateTime"}
+            return await aula._api(request.clone(rel_url=request.rel_url.with_query(query)))
+
+        aula.answers["calendar.getEventById"] = series
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> None:
+        with pytest.raises(ValueError, match="occurrence of 2026-12-18, not of 2026-12-25"):
+            await client.answer_event(51, "accepted", date(2026, 12, 25), 1, 0)
+
+    _, aula, _ = _run(arrange, act)
+    assert _written(aula) == []
+
+
 @pytest.mark.parametrize(
     ("fields", "event_id", "answer", "occurrence", "counts", "message"),
     [
@@ -335,7 +376,6 @@ def test_a_repeating_event_is_answered_for_the_occurrence_on_its_day_or_for_the_
         ({"isDeadlineExceeded": True}, 51, "accepted", None, (1, 0), "deadline"),
         ({"invitees": [_invitee(22, "guardian")]}, 51, "accepted", None, (1, 0), "not invited"),
         ({}, 51, "accepted", date(2026, 12, 18), (1, 0), "does not repeat"),
-        ({"repeating": {"pattern": "weekly"}}, 51, "accepted", date(2026, 12, 25), (1, 0), "occurrence of 2026-12-18"),
         ({"repeating": {"pattern": "weekly"}, "canAnswerForSeries": None}, 51, "accepted", None, (1, 0), "answer an occurrence"),
         ({"doRequestNumberOfParticipants": False}, 51, "accepted", None, (1, 0), "does not ask how many"),
         ({}, 51, "accepted", None, (21, 0), "from 0 to 20"),

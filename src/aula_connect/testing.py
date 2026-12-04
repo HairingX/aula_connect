@@ -703,9 +703,12 @@ class SimulatedAulaApi:
             case "calendar.getEventById":
                 event_id = request.query.get("eventId", "")
                 occurrence = request.query.get("occurrenceDateTime")
+                day = None if occurrence is None else _day(occurrence)
                 detail = self._event(int(event_id)) if event_id.isdigit() else None
-                if detail is None or (occurrence is not None and _day(occurrence) is None):
+                if detail is None or (occurrence is not None and day is None):
                     return self._refused()
+                if day is not None and detail.get("repeating") is not None:
+                    detail = self._occurrence(detail, day)
                 return self._ok(detail)
             case "calendar.getBirthdayEventsForInstitutions":
                 return self._ok(self.birthdays)
@@ -1179,6 +1182,18 @@ class SimulatedAulaApi:
             return None
         listed = {name: value for name, value in found[0].items() if name not in self._LISTED_ONLY}
         return copy.deepcopy({**self._DETAIL, **listed, **self.event_details.get(event_id, {})})
+
+    @staticmethod
+    def _occurrence(detail: dict[str, object], day: datetime.date) -> dict[str, object]:
+        """The occurrence on `day` of the repeating event `detail`: its start and end moved by whole
+        days, so that its start, as written, is on `day`."""
+        shift = day - datetime.datetime.fromisoformat(str(detail["startDateTime"])).date()
+        moved = {
+            name: (datetime.datetime.fromisoformat(str(detail[name])) + shift).isoformat()
+            for name in ("startDateTime", "endDateTime")
+            if name in detail
+        }
+        return {**detail, **moved}
 
     @staticmethod
     def _count(value: object) -> bool:
