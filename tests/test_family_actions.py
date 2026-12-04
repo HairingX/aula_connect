@@ -458,6 +458,22 @@ def test_a_thread_is_found_by_its_id_a_page_at_a_time_as_far_as_asked() -> None:
     assert "messaging.getMessagesForThread" not in aula.requests
 
 
+def test_threads_are_found_by_their_ids_in_one_pass_from_the_newest_page_until_all_are_found() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.threads_per_page = 2
+        aula.threads = [_thread(n, [101], "2026-12-01T08:00:00+00:00") for n in range(1, 8)]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.find_threads([2]), await client.find_threads([5, 1, 9]), await client.find_threads([])
+
+    (newest, further, none), aula, _ = _run(arrange, act)
+    assert {thread_id: thread.id for thread_id, thread in newest.items()} == {2: 2}
+    assert sorted(further) == [1, 5]
+    assert none == {}
+    assert aula.requests.count("messaging.getThreads") == 1 + 4
+    assert "messaging.getMessagesForThread" not in aula.requests
+
+
 def test_the_threads_are_read_a_page_at_a_time_by_its_number_each_saying_whether_more_follow() -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
         aula.threads_per_page = 2

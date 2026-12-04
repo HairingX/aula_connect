@@ -519,6 +519,12 @@ class AulaClient:
         await self._ensure_valid_token()
         return await self._proxy.get_message_thread_page(page)
 
+    async def find_threads(self, thread_ids: Iterable[int], pages: int = 10) -> Dict[int, AulaMessageThread]:
+        """The user's threads `thread_ids` by id, from beyond the newest page too; see
+        `AulaProxyClient.find_threads`."""
+        await self._ensure_valid_token()
+        return await self._proxy.find_threads(thread_ids, pages)
+
     async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
         """A thread of the user's by its id, from beyond the newest page too; see
         `AulaProxyClient.find_thread`."""

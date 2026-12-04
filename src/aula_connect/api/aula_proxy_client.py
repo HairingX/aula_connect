@@ -860,15 +860,27 @@ class AulaProxyClient:
         """The newest page of the user's message threads."""
         return (await self.get_message_thread_page(0)).threads
 
-    async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
-        """The thread `thread_id` from the list of the user's threads, read a page at a time as
-        Aula's portal does when the list is scrolled, at most `pages` of them; None where it is
-        not among them. Nothing of a thread's messages is read but the newest, as the list has it."""
+    async def find_threads(self, thread_ids: Iterable[int], pages: int = 10) -> Dict[int, AulaMessageThread]:
+        """The threads `thread_ids` from the list of the user's threads, by id, the list read a page
+        at a time from the newest, as Aula's portal does when it is scrolled, until every one is
+        found, Aula has no more or `pages` were read; one not among them is left out. Nothing of a
+        thread's messages is read but the newest, as the list has it."""
+        missing = set(thread_ids)
+        found: Dict[int, AulaMessageThread] = {}
         for page in range(pages):
+            if not missing: break
             read = await self.get_message_thread_page(page)
-            found = next((thread for thread in read.threads if thread.id == thread_id), None)
-            if found is not None or not read.more: return found
-        return None
+            for thread in read.threads:
+                if thread.id in missing:
+                    missing.discard(thread.id)
+                    found[thread.id] = thread
+            if not read.more: break
+        return found
+
+    async def find_thread(self, thread_id: int, pages: int = 10) -> AulaMessageThread | None:
+        """The thread `thread_id` from the list of the user's threads, as `find_threads` finds it;
+        None where it is not among them."""
+        return (await self.find_threads([thread_id], pages)).get(thread_id)
 
     async def get_messages(self, thread: AulaMessageThread) -> List[AulaMessage]:
         """The newest page of the messages of `thread`.

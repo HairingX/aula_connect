@@ -169,7 +169,8 @@ not send is refused with `ValueError`, before anything is sent.
   `get_message_thread_page(page)` the page of threads by its number, 0 the newest, with `more`
   saying whether Aula has more after it, as Aula's portal reads on when its list is scrolled to
   the bottom; `find_thread(thread_id)` a
-  thread by its id from further back too, the list read a page at a time as Aula's portal does; `get_messages(thread)` a
+  thread by its id from further back too, the list read a page at a time as Aula's portal does,
+  and `find_threads(thread_ids)` several, the list read once until all are found; `get_messages(thread)` a
   thread's newest page of messages, each sender with their role (`employee`, `guardian` or
   `child`) - a thread marked sensitive is never read, as Aula asks for it to be read in Aula
   alone. `reply(thread_id, text)` sends plain text to everyone still in a thread, as HTML
