@@ -198,7 +198,9 @@ def test_a_plan_every_other_week_falls_on_the_weeks_of_its_first_week_s_parity()
         return await client.get_presence_plans([child], MONDAY, MONDAY + timedelta(days=27))
 
     plans, _, _ = _run(_nothing, act)
-    assert [plan.day for plan in plans] == [MONDAY, MONDAY + timedelta(days=14)]
+    mondays = [MONDAY + timedelta(days=7 * week) for week in range(4)]
+    parity = MONDAY.isocalendar().week % 2
+    assert [plan.day for plan in plans] == [day for day in mondays if day.isocalendar().week % 2 == parity]
     assert plans[0].repeat_to == MONDAY + timedelta(days=21)
 
 
