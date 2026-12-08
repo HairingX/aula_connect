@@ -423,8 +423,13 @@ class SimulatedAulaApi:
             "profileId": 101,
             "shortName": "AE",
             "userId": "alma",
-            "hasCustodyOrExtendedAccess": True,
+            "hasCustodyOrExtendedAccess": False,
         }
+        """The child as getProfilesByLogin lists it, whose custody flag Aula sends false whatever the
+        user's custody."""
+        self.custody: bool | None = True
+        """Whether the user has custody of the child, or extended access to it, as getProfileContext
+        tells it; None leaves it out."""
         self.daily_overviews: list[dict[str, object]] = []
         self.threads: list[dict[str, object]] = []
         self.messages: dict[int, list[dict[str, object]]] = {}
@@ -680,7 +685,13 @@ class SimulatedAulaApi:
                         "institutions": [
                             {
                                 "institutionCode": self.child["institutionCode"],
-                                "children": [{"id": self.child["id"], "userId": self.child["userId"]}],
+                                "children": [
+                                    {
+                                        "id": self.child["id"],
+                                        "userId": self.child["userId"],
+                                        **({} if self.custody is None else {"hasCustodyOrExtendedAccess": self.custody}),
+                                    }
+                                ],
                             }
                         ],
                         "pageConfiguration": {"widgetConfigurations": widgets},

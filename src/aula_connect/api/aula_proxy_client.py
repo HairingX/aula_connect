@@ -499,7 +499,8 @@ class AulaProxyClient:
         return result
 
     async def _read_profile_context(self, profiles: List[AulaProfile]) -> List[AulaWidget]:
-        """Set the user ids of the profiles and their children, and give the institutions' widgets.
+        """Set the user ids of the profiles and their children, and whether the user has custody of
+        each child, and give the institutions' widgets.
 
         Raises:
             AulaCredentialError: Aula refused the access token.
@@ -522,6 +523,10 @@ class AulaProxyClient:
                     child = children.get(childdata["id"])
                     if child:
                         child.user_id = childdata["userId"]
+                        # Aula's portal takes custody from here: getProfilesByLogin's own flag
+                        # says false for a guardian who has it.
+                        custody = childdata.get("hasCustodyOrExtendedAccess")
+                        child.has_custody_or_extended_access = custody if isinstance(custody, bool) else None
             widgetsdata = [configuration["widget"] for configuration in data["pageConfiguration"]["widgetConfigurations"]]
         except (ValueError, KeyError, TypeError) as e:
             _LOGGER.warning("Failed to parse %s response: %s", api_method, type(e).__name__)

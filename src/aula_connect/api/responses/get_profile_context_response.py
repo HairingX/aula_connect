@@ -49,6 +49,7 @@ class AulaProfileContextInstitutionProfileData(TypedDict):
 
 class AulaProfileContextChildData(TypedDict):
     """A child at an institution."""
+    hasCustodyOrExtendedAccess: NotRequired[bool|None]
     id: int
     institutionCode: NotRequired[str|None]
     name: NotRequired[str|None]

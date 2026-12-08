@@ -133,9 +133,21 @@ def test_a_configuration_that_tells_no_way_home_offers_none() -> None:
     assert not configuration.pickup
 
 
+def test_custody_is_read_from_the_profile_context_where_the_profiles_by_login_say_false() -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.child["hasCustodyOrExtendedAccess"] = False
+        aula.custody = True
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return child.has_custody_or_extended_access
+
+    custody, _, _ = _run(arrange, act)
+    assert custody is True
+
+
 def test_a_child_whose_custody_aula_does_not_tell_has_none_known() -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
-        del aula.child["hasCustodyOrExtendedAccess"]
+        aula.custody = None
 
     async def act(client: AulaClient, child: AulaChildProfile) -> Any:
         return child.has_custody_or_extended_access
@@ -351,7 +363,7 @@ SPARE = AulaSpareTimeActivity(clock(13), clock(14))
 def test_a_plan_the_portal_would_not_save_is_refused_and_nothing_sent(arrange_fields: dict[str, Any], change: AulaPresencePlanChange, message: str) -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
         if arrange_fields.get("custody") is False:
-            aula.child["hasCustodyOrExtendedAccess"] = False
+            aula.custody = False
         if "modules" in arrange_fields:
             aula.presence_modules = arrange_fields["modules"]
         aula.presence_ways.update(arrange_fields.get("ways", {}))
@@ -481,7 +493,7 @@ def test_a_repeat_deleted_from_its_first_day_is_gone() -> None:
 )
 def test_a_repeat_the_portal_would_not_delete_is_not_deleted(custody: bool, plan_id: int, day: date, pattern: str, message: str) -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
-        aula.child["hasCustodyOrExtendedAccess"] = custody
+        aula.custody = custody
         aula.presence_plans = [_plan(repeatPattern=pattern)]
 
     async def act(client: AulaClient, child: AulaChildProfile) -> None:
@@ -525,7 +537,7 @@ def test_a_pickup_name_added_is_listed_with_the_parents_and_deleted() -> None:
 )
 def test_a_pickup_name_the_portal_would_not_save_is_refused_and_nothing_sent(children: bool, custody: bool, name: str, message: str) -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
-        aula.child["hasCustodyOrExtendedAccess"] = custody
+        aula.custody = custody
 
     async def act(client: AulaClient, child: AulaChildProfile) -> None:
         with pytest.raises(ValueError, match=message):
@@ -549,7 +561,7 @@ def test_a_pickup_name_of_two_and_of_a_hundred_characters_is_taken() -> None:
 @pytest.mark.parametrize(("custody", "suggestion", "message"), [(True, 902, "No name"), (False, 901, "no custody")], ids=["other id", "no custody"])
 def test_a_pickup_name_not_the_childrens_or_without_custody_is_not_deleted(custody: bool, suggestion: int, message: str) -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
-        aula.child["hasCustodyOrExtendedAccess"] = custody
+        aula.custody = custody
         aula.pickup_suggestions = [{"id": 901, "pickupName": "Moster Ida", "uniStudentId": 11}]
 
     async def act(client: AulaClient, child: AulaChildProfile) -> None:

@@ -50,8 +50,9 @@ class AulaChildProfile:
     user_id: str
     profile_picture: Optional[AulaProfilePicture|None] = None
     has_custody_or_extended_access: Optional[bool|None] = None
-    """Whether the user has custody of the child, or extended access to it, which Aula wants to
-    change the child's planned times or who may fetch it; None where Aula does not tell."""
+    """Whether the user has custody of the child, or extended access to it, as the user's profile
+    context tells it, which Aula wants to change the child's planned times or who may fetch it;
+    None where Aula does not tell."""
 
 @dataclass
 class AulaProfile:
