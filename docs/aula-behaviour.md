@@ -35,6 +35,7 @@ Read this before assuming anything about how Aula behaves, and add every new fin
 | A new album gives one `Gallery` / `MediaAddedToAlbum` notification with an empty `mediaIds`. When pictures are added, the same notification (same id) gets a new `triggered`, still with an empty `mediaIds`, and each picture gets its own `Album` / `NewMedia` notification with its `mediaId`. | 2026-12-01 | diagnostics, three in a row | proven for one album of 20 pictures |
 | Opening an album in Aula's app deletes its `AlbumShared` and `MediaAddedToAlbum` notifications; showing its pictures deletes the Badge `NewMedia` and `TaggedInMedia` notifications of the pictures loaded, page by page, newest first (12 of 20 at the first opening). | 2026-12-01 | web app (`removeGalleryNotification`, `clearNewMediaIndicators`); diagnostics before and after | proven |
 | An album's pictures may be missing from `gallery.getMedia` in the first minutes after the album is created, while the album list already shows it. | 2026-12-01 | diagnostics | seen once, cause not proven |
+| Aula's web app asks `gallery.getAlbums` with `sortOn` `mediaCreatedAt` and `orderDirection` `desc` unless the guardian chooses otherwise: the albums with the newest pictures first ("Nyeste medier"). It also offers `createdAt` ("Oprettelsesdato") and `title` ("Navn"), each either way. An album's card shows its `creationDate` whatever the order. | 2026-12-10 | web app (the gallery's `sortOn` default, its sort options, the album card's `createdAt`) | proven |
 
 ## Notifications
 

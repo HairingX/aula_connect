@@ -90,7 +90,7 @@ def plan(account: Account) -> list[tuple[str, Params]]:
             (
                 ("index", "0"),
                 ("limit", str(LIMIT)),
-                ("sortOn", "createdAt"),
+                ("sortOn", "mediaCreatedAt"),
                 ("orderDirection", "desc"),
                 ("filterBy", "all"),
                 *_many("filterInstProfileIds[]", kids),

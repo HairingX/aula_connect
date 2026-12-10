@@ -13,13 +13,13 @@ from test_capture import _client_run
 STATUS: AulaStatusData = {"code": 0, "message": "OK"}
 
 
-def test_the_albums_are_read_newest_first_for_the_children_alone() -> None:
+def test_the_albums_are_read_by_their_newest_picture_first_for_the_children_alone() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaAlbum], str]:
         login = await client.login()
         return await client.get_albums(login.profiles, 5), client.api.recorder.exchanges()[-1].url
 
     albums, url = _client_run(act)
-    for part in ("limit=5", "sortOn=createdAt", "orderDirection=desc", "filterBy=all"):
+    for part in ("limit=5", "sortOn=mediaCreatedAt", "orderDirection=desc", "filterBy=all"):
         assert part in url
     assert "filterInstProfileIds[]=21" not in url and "filterInstProfileIds%5B%5D=21" not in url
     assert "filterInstProfileIds[]=11" in url or "filterInstProfileIds%5B%5D=11" in url

@@ -1216,8 +1216,8 @@ class AulaProxyClient:
         return "".join(f"&filterInstProfileIds[]={i}" for i in ids)
 
     async def get_albums(self, profiles: List[AulaProfile], limit: int = 20) -> List[AulaAlbum]:
-        """The newest albums of the gallery shared with the children, `limit` of them."""
-        query = f"&index=0&limit={limit}&sortOn=createdAt&orderDirection=desc&filterBy=all" + self._gallery_profiles(profiles)
+        """The albums of the gallery shared with the children, those with the newest pictures first, `limit` of them."""
+        query = f"&index=0&limit={limit}&sortOn=mediaCreatedAt&orderDirection=desc&filterBy=all" + self._gallery_profiles(profiles)
         return await self._get("gallery.getAlbums", "albums", query, AulaGalleryParser.parse_albums_response, [])
 
     async def get_album_media(

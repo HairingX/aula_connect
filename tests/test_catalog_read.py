@@ -60,6 +60,7 @@ def test_the_gallery_is_asked_of_the_children_alone_as_aula_s_portal_asks_it_for
     [media] = then("gallery.getAlbums", [{"id": 7}], ACCOUNT)
     for params in (albums, media[1]):
         assert [value for name, value in params if name == "filterInstProfileIds[]"] == ["11"]
+    assert ("sortOn", "mediaCreatedAt") in albums
 
 
 def test_the_guardians_contact_list_of_every_group_given_is_asked_its_first_page() -> None:
