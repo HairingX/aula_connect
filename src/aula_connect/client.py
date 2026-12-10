@@ -272,7 +272,9 @@ class AulaClient:
     async def read_everything(self, start: datetime.datetime, end: datetime.datetime) -> List[str]:
         """Read once all this client reads from Aula, so that its recorder holds each answer.
 
-        `start` and `end` bound the calendar events, each but a lesson read by its id too, the
+        `start` and `end` bound the calendar events - the children's and those of the user's own
+        profiles at the children's institutions, asked together as Aula's portal asks them - each
+        but a lesson read by its id too, once, the
         birthdays, weekly plans and newsletters, and
         the next birthday from `start` is looked for too, four weeks a request, a year at most; the
         messages of every thread of the newest page already read by its own read mark are read as
@@ -316,16 +318,18 @@ class AulaClient:
             return failed
         profiles = login.profiles
         children = AulaProxyClient.flatten_children(profiles)
-        institutions = {child.institution_profile.id: child.institution_profile for child in children}
         await read("daily overviews", partial(self.get_daily_overviews, profiles))
         found = await read("message threads", self.get_message_threads) or []
         for thread in [thread for thread in found if thread.read and not thread.sensitive]:
             await read("messages", partial(self.get_messages, thread))
         await read("notifications", partial(self.get_notifications, children))
-        for institution in institutions.values():
-            events = await read("calendar events", partial(self.get_calendar_events, [institution], start, end)) or []
-            for event in [event for event in events if event.type != "lesson"]:
-                await read("event", partial(self.get_event, event.id))
+        # One request, as Aula's portal asks: the answer to a method is kept once.
+        codes = {child.institution_code for child in children}
+        asked = [AulaInstitutionProfile(child.id, child.institution_code, child.institution_profile.institution_name) for child in children]
+        asked += [own for profile in profiles for own in profile.institution_profiles if own.institution_code in codes]
+        events = await read("calendar events", partial(self.get_calendar_events, asked, start, end)) or []
+        for event_id in dict.fromkeys(event.id for event in events if event.type != "lesson"):
+            await read("event", partial(self.get_event, event_id))
         await read("birthdays", partial(self.get_birthday_events, children, start, end))
         for period in range(0, YEAR.days, BIRTHDAY_PERIOD.days):
             begin = start + datetime.timedelta(days=period)

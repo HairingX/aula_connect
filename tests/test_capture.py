@@ -336,6 +336,13 @@ def test_the_answers_handed_out_hold_no_one_s_name_id_or_contact_and_no_token() 
     assert any(value in json.dumps(raw, ensure_ascii=False) for value in PERSONAL)
 
 
+def test_reading_everything_asks_the_calendar_once_for_the_children_and_the_guardian_as_aula_s_portal_does() -> None:
+    """The answer to each method is kept once, so one request must hold every profile."""
+    _, _, _, aula, _ = _read_everything()
+    [body] = aula.bodies["calendar.getEventsByProfileIdsAndResourceIds"]
+    assert sorted(cast(dict[str, list[int]], body)["instProfileIds"]) == [3301845, 3301846]
+
+
 def test_the_answers_handed_out_keep_every_value_s_type_and_length() -> None:
     _, export, _, _, raw = _read_everything()
     for original, exchange in zip(raw, export["exchanges"]):
