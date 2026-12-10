@@ -175,7 +175,7 @@ not send is refused with `ValueError`, before anything is sent.
   them keeps them no longer than it shows them, and the client keeps no answer of them but those
   `read_everything` and `read` read, until `responses` or `read` has given them.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
-  `threads_about(child, wanted=())` those about the child, the newest first, then those of
+  `threads_about(child, wanted=())` those about the child, in Aula's order, then those of
   `wanted` about it found further back, the newest page read once;
   `get_message_thread_page(page)` the page of threads by its number, 0 the newest, with `more`
   saying whether Aula has more after it, as Aula's portal reads on when its list is scrolled to

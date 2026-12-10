@@ -1597,19 +1597,15 @@ class AulaProxyClient:
     async def threads_about(
         self, child: AulaChildProfile, wanted: Iterable[int] = (), pages: int = 10
     ) -> List[AulaMessageThread]:
-        """The threads of the newest page that are about the child, the one with the newest message
-        first, then those of `wanted` about the child that are not among them, as `find_threads`
-        finds them within `pages`, the newest page read once."""
+        """The threads of the newest page that are about the child, in Aula's order, then those of
+        `wanted` about the child that are not among them, as `find_threads` finds them within
+        `pages`, the newest page read once."""
         first = await self.get_message_thread_page(0)
 
         def regards(thread: AulaMessageThread) -> bool:
             return any(regarding.profile_id == child.profile_id for regarding in thread.regarding_children)
 
-        def newest(thread: AulaMessageThread) -> datetime:
-            at = thread.latest_message.send_datetime if thread.latest_message is not None else thread.started_datetime
-            return at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
-
-        about = sorted(filter(regards, first.threads), key=newest, reverse=True)
+        about = list(filter(regards, first.threads))
         missing = set(wanted) - {thread.id for thread in about}
         if missing:
             about += filter(regards, (await self.find_threads(missing, pages, first)).values())

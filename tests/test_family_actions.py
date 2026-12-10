@@ -430,7 +430,7 @@ def _thread(thread_id: int, children: list[int], latest: str) -> dict[str, objec
     }
 
 
-def test_the_threads_about_a_child_are_those_regarding_it_the_newest_first() -> None:
+def test_the_threads_about_a_child_are_those_regarding_it_in_aula_s_order() -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
         aula.threads = [
             _thread(1, [101], "2026-12-01T08:00:00+00:00"),
@@ -444,7 +444,7 @@ def test_the_threads_about_a_child_are_those_regarding_it_the_newest_first() -> 
         return [thread.id for thread in await client.threads_about(child)]
 
     found, _, _ = _run(arrange, act)
-    assert found == [3, 4, 1]
+    assert found == [1, 3, 4]
 
 
 def test_a_reply_is_sent_as_escaped_paragraphs_and_neither_marks_the_thread_read_nor_is_kept() -> None:
@@ -551,7 +551,7 @@ def test_the_threads_about_a_child_and_those_wanted_from_further_back_read_the_n
         return [thread.id for thread in await client.threads_about(child, [5, 3, 1])]
 
     found, aula, client = _run(arrange, act)
-    assert found == [2, 1, 5]
+    assert found == [1, 2, 5]
     pages = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getThreads"]
     assert aula.requests.count("messaging.getThreads") == 3
     assert any("page=0" in url for url in pages)
