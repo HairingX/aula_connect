@@ -809,8 +809,7 @@ class SimulatedAulaApi:
                 return self._ok(media) if media is not None else self._refused()
             case "groups.getGroupsByContext":
                 children = request.query.getall("childInstitutionProfileIds[]", [])
-                codes = request.query.getall("institutionCodes[]", [])
-                if children != [str(self.child["id"])] or codes not in ([], [self.child["institutionCode"]]):
+                if children != [str(self.child["id"])] or "institutionCodes[]" in request.query:
                     return self._refused()
                 return self._ok([{"profileId": self.child["profileId"], "displayName": self.child["name"], "groups": self.groups}])
             case "profiles.getContactlist":

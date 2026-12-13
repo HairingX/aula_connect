@@ -24,14 +24,14 @@ def _guardian(n: int) -> dict[str, object]:
     return {"id": 1000 + n, "fullName": f"Parent {n:02}", "firstName": f"Parent{n}", "role": "guardian", "relations": []}
 
 
-def test_a_child_s_groups_are_read_by_the_child_s_institution_and_id() -> None:
+def test_a_child_s_groups_are_read_by_the_child_s_id_alone_as_a_guardian_s_portal_asks() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[dict[int, list[AulaGroup]], str]:
         login = await client.login()
         children = AulaProxyClient.flatten_children(login.profiles)
         return await client.get_groups(children), client.api.recorder.exchanges()[-1].url
 
     groups, url = _client_run(act)
-    assert "childInstitutionProfileIds" in url and "institutionCodes" in url
+    assert "childInstitutionProfileIds" in url and "institutionCodes" not in url
     assert groups == {11: [AulaGroup(61, "3.B", "S1", True), AulaGroup(62, "SFO Myretuen", "S1", False)]}
 
 

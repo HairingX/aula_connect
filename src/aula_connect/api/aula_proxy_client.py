@@ -1236,7 +1236,8 @@ class AulaProxyClient:
         """The groups each child is in, such as its class, by the child's id, as Aula's portal
         lists them for its contact lists."""
         if not children: return {}
-        query = self._institution_codes(children) + "".join(f"&childInstitutionProfileIds[]={child.id}" for child in children)
+        # Aula's portal names the institutions only for an employee.
+        query = "".join(f"&childInstitutionProfileIds[]={child.id}" for child in children)
         found = await self._get("groups.getGroupsByContext", "groups", query, AulaContactParser.parse_groups_response, {})
         return {child.id: found.get(child.profile_id, found.get(child.id, [])) for child in children}
 
