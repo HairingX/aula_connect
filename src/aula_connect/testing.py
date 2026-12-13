@@ -539,6 +539,47 @@ class SimulatedAulaApi:
             ]
         }
         """The guardians of each group's contact list, by the group's id, in Aula's fields."""
+        self.classmates: dict[int, list[dict[str, object]]] = {
+            61: [
+                {
+                    "id": 52,
+                    "profileId": 402,
+                    "fullName": "Ida Sample",
+                    "firstName": "Ida",
+                    "role": "child",
+                    "currentUserCanViewContactInformation": True,
+                    "relations": [
+                        {
+                            "id": 41,
+                            "fullName": "Sam Sample",
+                            "firstName": "Sam",
+                            "role": "guardian",
+                            "relation": "Far",
+                            "address": {"id": 1, "street": "Skolevej 1", "postalCode": 1234, "postalDistrict": "Byen"},
+                            "homePhoneNumber": None,
+                            "mobilePhoneNumber": "12 34 56 78",
+                            "workPhoneNumber": None,
+                            "email": None,
+                            "currentUserCanViewContactInformation": True,
+                        },
+                        {
+                            "id": 42,
+                            "fullName": "Kim Sample",
+                            "firstName": "Kim",
+                            "role": "guardian",
+                            "relation": "Mor",
+                            "address": None,
+                            "homePhoneNumber": "11 22 33 44",
+                            "mobilePhoneNumber": None,
+                            "workPhoneNumber": None,
+                            "email": None,
+                            "currentUserCanViewContactInformation": False,
+                        },
+                    ],
+                }
+            ]
+        }
+        """The children of each group's contact list with their guardians, by the group's id, in Aula's fields."""
         self.catalog: dict[str, object] = {
             "gallery.getAlbums": [
                 {
@@ -814,10 +855,10 @@ class SimulatedAulaApi:
                 return self._ok([{"profileId": self.child["profileId"], "displayName": self.child["name"], "groups": self.groups}])
             case "profiles.getContactlist":
                 query = request.query
-                if set(query) - {"method", "access_token"} != {"groupId", "filter", "field", "page", "order"} or query["filter"] != "guardian":
+                if set(query) - {"method", "access_token"} != {"groupId", "filter", "field", "page", "order"} or query["filter"] not in ("guardian", "child"):
                     return self._refused()
                 page = int(query["page"])
-                listed = self.contacts.get(int(query["groupId"]), [])
+                listed = (self.contacts if query["filter"] == "guardian" else self.classmates).get(int(query["groupId"]), [])
                 return self._ok(listed[(page - 1) * 20 : page * 20])
             case "presence.getClosedDays":
                 overview = {"closedDays": self.closed_days}

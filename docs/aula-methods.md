@@ -26,7 +26,7 @@ and never one of a kind it does not ask, whatever the case of its name.
   take with HTTP 400 and code 40.
 
 `AulaClient.read_everything` asks every listed method that only reads once, about the account's
-own children, institutions and main groups, the guardians' contact list of every group of the
+own children, institutions and main groups, the contact list of children of every group of the
 children too, with the values the maintained client sends, and
 then the first items of a list one by one, such as an album's pictures, and a post's comments only
 where it has some, as Aula refuses them otherwise; a method it cannot ask, as it searches for a

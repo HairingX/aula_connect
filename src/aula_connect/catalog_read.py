@@ -2,7 +2,7 @@
 
 The values are those a maintained client of Aula's API sends each method; the ids are the
 account's own: its children's institution profiles, the guardian's own, the institutions' codes,
-the children's main groups, and every group of theirs for its contact list.
+the children's main groups, and every group of theirs for its contact list of children.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ class Account:
     start: datetime.date
     end: datetime.date
     contact_groups: Sequence[int] = ()
-    """The ids of every group the children are in, whose guardians' contact lists are asked."""
+    """The ids of every group the children are in, whose contact lists of children are asked."""
 
 
 NO_VALUES = {
@@ -139,7 +139,7 @@ def plan(account: Account) -> list[tuple[str, Params]]:
     asked += [
         (
             "profiles.getContactlist",
-            (("groupId", str(group)), ("filter", "guardian"), ("field", "name"), ("page", "1"), ("order", "asc")),
+            (("groupId", str(group)), ("filter", "child"), ("field", "name"), ("page", "1"), ("order", "asc")),
         )
         for group in account.contact_groups
     ]

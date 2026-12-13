@@ -100,6 +100,7 @@ from .aula_presence_plan_models import (
 from .aula_contact_models import (
     AulaContact,
     AulaContactChild,
+    AulaContactGuardian,
     AulaGroup,
 )
 from .aula_gallery_models import (
@@ -249,6 +250,7 @@ __all__ = [
     'AulaAlbum',
     'AulaContact',
     'AulaContactChild',
+    'AulaContactGuardian',
     'AulaGroup',
     'AulaAlbumMedia',
     'AulaMedia',

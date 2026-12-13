@@ -11,7 +11,7 @@ from aula_connect import AulaClient
 from aula_connect.api.aula_errors import AulaApiError
 from aula_connect.api.aula_proxy_client import AulaProxyClient, CONTACT_PAGE
 from aula_connect.api.models.aula_contact_parser import AulaContactParser
-from aula_connect.api.module import AulaContact, AulaContactChild, AulaGroup
+from aula_connect.api.module import AulaContact, AulaContactChild, AulaContactGuardian, AulaGroup
 from aula_connect.api.responses.common_data import AulaStatusData
 from aula_connect.testing import SimulatedAulaApi
 
@@ -67,6 +67,57 @@ def test_a_group_s_guardians_are_read_with_how_to_reach_them_and_their_children(
     ]
 
 
+def test_a_group_s_children_are_read_with_their_guardians_and_how_to_reach_them_as_aula_s_portal_lists_them() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], dict[str, str]]:
+        await client.login()
+        return await client.get_contacts(61, "child"), aula.queries[-1]
+
+    contacts, query = _client_run(act)
+    assert query["filter"] == "child"
+    assert contacts == [
+        AulaContact(
+            52,
+            "Ida Sample",
+            "Ida",
+            "child",
+            None,
+            None,
+            None,
+            None,
+            None,
+            [],
+            [
+                AulaContactGuardian(41, "Sam Sample", "Sam", "Far", "Skolevej 1, 1234 Byen", None, "12 34 56 78", None, None),
+                AulaContactGuardian(42, "Kim Sample", "Kim", "Mor", None, None, None, None, None),
+            ],
+        )
+    ]
+
+
+def test_a_guardian_who_lets_aula_show_nothing_is_listed_by_name_and_relation_alone() -> None:
+    guardian = AulaContactParser.parse_contact(
+        {
+            "id": 52,
+            "fullName": "Ida Sample",
+            "firstName": "Ida",
+            "role": "child",
+            "relations": [
+                {
+                    "id": 42,
+                    "fullName": "Kim Sample",
+                    "firstName": "Kim",
+                    "role": "guardian",
+                    "relation": "Mor",
+                    "mobilePhoneNumber": "87 65 43 21",
+                    "currentUserCanViewContactInformation": False,
+                },
+                {"fullName": "No id", "role": "guardian"},
+            ],
+        }
+    ).guardians
+    assert guardian == [AulaContactGuardian(42, "Kim Sample", "Kim", "Mor", None, None, None, None, None)]
+
+
 def test_a_long_contact_list_is_read_a_page_at_a_time_and_no_further_than_asked() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaContact], list[AulaContact], int]:
         await client.login()
@@ -112,7 +163,7 @@ def test_how_to_reach_someone_is_left_out_where_aula_says_it_may_not_be_seen() -
         "mobilePhoneNumber": "99 99 99 99",
         "email": "kim@example.org",
         "currentUserCanViewContactInformation": False,
-        "relations": [{"id": 8, "fullName": "Mo", "firstName": "Mo", "role": "guardian"}, {"fullName": "No id", "role": "child"}],
+        "relations": [{"id": 8, "fullName": "Mo", "firstName": "Mo", "role": "employee"}, {"fullName": "No id", "role": "child"}],
     }
     assert AulaContactParser.parse_contacts_response({"status": STATUS, "data": [hidden, {"fullName": "No id"}]}) == [
         AulaContact(7, "Kim Hidden", "Kim", "guardian", None, None, None, None, None, [])
@@ -145,7 +196,7 @@ def test_the_simulated_aula_refuses_groups_of_another_child_and_a_contact_list_i
         with pytest.raises(AulaApiError):
             await client.get_groups([replace(child, id=99)])
         with pytest.raises(AulaApiError):
-            await client.get_contacts(61, "child")
+            await client.get_contacts(61, "employee")
 
     _client_run(act)
 

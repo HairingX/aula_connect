@@ -550,7 +550,7 @@ def test_reading_everything_never_asks_the_messages_of_a_thread_unread() -> None
     assert asked and not [url for url in asked if "threadId=771237" in url]
 
 
-def test_reading_everything_asks_the_guardians_contact_list_of_every_group_of_the_children() -> None:
+def test_reading_everything_asks_the_contact_list_of_every_group_of_the_children() -> None:
     _, export, _, _, _ = _read_everything()
     asked = [exchange["url"] for exchange in export["exchanges"] if exchange["endpoint"] == "profiles.getContactlist"]
     assert len(asked) == 3

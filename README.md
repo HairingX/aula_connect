@@ -171,7 +171,9 @@ not send is refused with `ValueError`, before anything is sent.
   first marked `default`; `get_contacts(group_id)` the guardians of a group's contact list by
   name, each with the children they are a guardian of and what they let Aula show of how to reach
   them - address, phone numbers and email, left out where Aula says the user may not see them -
-  read 20 at a time as Aula's portal does. They hold other families' personal data: what reads
+  read 20 at a time as Aula's portal does; `get_contacts(group_id, "child")` the group's children
+  instead, as Aula's portal lists them first, each with its `guardians`, what each is to the child
+  and how to reach them, the same way. They hold other families' personal data: what reads
   them keeps them no longer than it shows them, and the client keeps no answer of them but those
   `read_everything` and `read` read, until `responses` or `read` has given them.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
@@ -274,7 +276,7 @@ looks like a token: a text becomes as many "x", a number as many 9s.
 
 The messages of every thread on the newest page already read by its own read mark are read, but
 never those of a thread unread, nor of one Aula marks sensitive, which the client never reads. The
-guardians' contact list of every group of the children is read, its first page, and kept only
+contact list of children of every group of the children is read, its first page, and kept only
 until `responses` has given it, replaced as every answer is.
 
 `client.anomalies(since=None)` names what Aula sent that the client does not know or could not

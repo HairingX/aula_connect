@@ -63,6 +63,6 @@ def test_the_gallery_is_asked_of_the_children_alone_as_aula_s_portal_asks_it_for
     assert ("sortOn", "mediaCreatedAt") in albums
 
 
-def test_the_guardians_contact_list_of_every_group_given_is_asked_its_first_page() -> None:
+def test_the_children_s_contact_list_of_every_group_given_is_asked_its_first_page_as_aula_s_portal_shows_it_first() -> None:
     asked = [dict(params) for method, params in plan(dataclasses.replace(ACCOUNT, contact_groups=[61, 62])) if method == "profiles.getContactlist"]
-    assert [(found["groupId"], found["page"], found["filter"]) for found in asked] == [("61", "1", "guardian"), ("62", "1", "guardian")]
+    assert [(found["groupId"], found["page"], found["filter"]) for found in asked] == [("61", "1", "child"), ("62", "1", "child")]
