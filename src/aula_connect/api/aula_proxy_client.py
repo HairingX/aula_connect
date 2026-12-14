@@ -13,6 +13,7 @@ from datetime import datetime, time, timedelta, date, timezone
 import html
 import json
 import logging
+from time import monotonic
 from ..anomaly import Anomaly, AnomalyKind
 from ..capture import Recorder, endpoint
 from ..shapes import unknown
@@ -561,7 +562,24 @@ class AulaProxyClient:
                 child.main_group = relation.main_group
 
     async def _send(self, name: str, send: Callable[[], Awaitable[HttpResponse]]) -> HttpResponse:
-        """Send a request, again where the network or the server failed, up to REQUEST_MAX_ATTEMPTS times.
+        """Send a request, again where the network or the server failed, up to REQUEST_MAX_ATTEMPTS
+        times, and log how long it took in all.
+
+        Raises:
+            aiohttp.ClientError, TimeoutError: The last attempt failed on the network.
+        """
+        start = monotonic()
+        try:
+            response = await self._attempt(name, send)
+        except (TimeoutError, aiohttp.ClientError):
+            _LOGGER.debug("Finished %s in %.3f seconds (success: False)", name, monotonic() - start)
+            raise
+        _LOGGER.debug("Finished %s in %.3f seconds (success: True)", name, monotonic() - start)
+        return response
+
+    async def _attempt(self, name: str, send: Callable[[], Awaitable[HttpResponse]]) -> HttpResponse:
+        """`send`'s response, sent again where the network or the server failed, up to
+        REQUEST_MAX_ATTEMPTS times.
 
         Raises:
             aiohttp.ClientError, TimeoutError: The last attempt failed on the network.
