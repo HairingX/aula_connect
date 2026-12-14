@@ -336,7 +336,7 @@ SPARE = AulaSpareTimeActivity(clock(13), clock(14))
     [
         ({"custody": False}, _change(), "no custody"),
         ({}, _change(day=MONDAY + timedelta(days=5)), "no weekday"),
-        ({}, _change(day=MONDAY - timedelta(days=7)), "has passed"),
+        ({}, _change(day=MONDAY - timedelta(days=14)), "has passed"),
         ({}, _change(day=_one_year_after(TODAY) + timedelta(days=7 - _one_year_after(TODAY).weekday())), "more than a year"),
         ({}, _change(repeat_pattern=AulaRepeatPattern.WEEKLY, repeat_to=MONDAY - timedelta(days=1)), "repeat ends before"),
         ({}, _change(comment="x" * 251), "longer than 250"),
