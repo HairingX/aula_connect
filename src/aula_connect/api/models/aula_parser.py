@@ -20,6 +20,12 @@ def now() -> datetime:
         return datetime.now().astimezone()
     return datetime.now(_time_zone)
 
+
+def local_day(at: datetime) -> date:
+    """The day `at` falls on in the institution's time zone; a time without a zone, such as an
+    all-day event's midnight, is on its own day."""
+    return at.date() if at.tzinfo is None else at.astimezone(_time_zone).date()
+
 _LOGGER = logging.getLogger(__name__)
 
 class AulaParser:
@@ -106,7 +112,7 @@ class AulaParser:
 
         Returns None when the value is missing or cannot be interpreted as an
         int. Use for fields whose type/presence is not yet confirmed against the
-        real API, so a surprising value cannot crash parsing (see issue #10)."""
+        real API, so a surprising value cannot crash parsing."""
         if value is None: return None
         if isinstance(value, bool): return None  # bools are ints in Python; reject them
         if isinstance(value, int): return value
@@ -157,10 +163,12 @@ class AulaParser:
 
     @staticmethod
     def _parse_datetime(value: Any, fix_timezone: bool) -> datetime:
-        """
-        args:
-        - value: the value to parse
-        - fix_timezone: whether to fix the timezone or not (Aula sometimes send timezone +00:00 for dates which has timezone corrected time)
+        """The datetime `value` tells; datetime.min for None.
+
+        A text with a time is moved to the institution's time zone, a date is midnight without a
+        zone, and a datetime is kept as it is. With `fix_timezone`, the clock time of a text is
+        taken as the institution's, for a time Aula sends as UTC that is the institution's local
+        time.
         """
         newval = AulaParser._parse_nullable_datetime(value, fix_timezone)
         if newval is None: return datetime.min
@@ -177,16 +185,18 @@ class AulaParser:
             return datetime.combine(parsed_date, time.min)
         result = datetime.fromisoformat(value)
         if fix_timezone: return AulaParser._fix_timezone(result)
-        return result.astimezone(now().tzinfo)
+        return result.astimezone(_time_zone)
 
     TIME_TYPE = TypeVar("TIME_TYPE", datetime, time)
     @staticmethod
     def _fix_timezone(value: TIME_TYPE) -> TIME_TYPE:
-        """
-        Aula always send timezone +00:00, therefore we correct it here to HA configured timezone
-        (assuming the HA instance is at same timezone as the Aula institution)
+        """`value`'s clock time, which Aula sends as UTC, in the institution's time zone.
+
+        A datetime takes the offset of the zone given to `set_time_zone` at that date and time,
+        or the system's there without one; a time is given without a zone.
         """
         if isinstance(value, datetime):
-            return now().replace(year=value.year, month=value.month, day=value.day, hour=value.hour, minute=value.minute, second=value.second, microsecond=value.microsecond)
+            local = value.replace(tzinfo=None)
+            return local.astimezone() if _time_zone is None else local.replace(tzinfo=_time_zone)
         # value is time
         return now().time().replace(hour=value.hour, minute=value.minute, second=value.second, microsecond=value.microsecond)

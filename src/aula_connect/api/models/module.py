@@ -7,7 +7,13 @@ from .aula_calendar_parser import AulaCalendarParser
 from .aula_event_detail_parser import AulaEventDetailParser
 from .aula_message_thread_parser import AulaMessageThreadParser
 from .aula_notification_parser import AulaNotificationParser
+from .aula_presence_parser import AulaPresenceParser
+from .aula_presence_plan_parser import AulaPresencePlanParser
 from .aula_profile_parser import AulaProfileParser
+from .aula_post_parser import AulaPostParser
+from .aula_contact_parser import AulaContactParser
+from .aula_gallery_parser import AulaGalleryParser
+from .aula_vacation_parser import AulaVacationParser
 from .aula_weekly_plan_parser import AulaWeeklyPlanParser
 from .aula_easyiq_weekplan_parser import AulaEasyiqWeekplanParser
 from .aula_newsletter_parser import AulaNewsletterParser
@@ -29,26 +35,91 @@ from .aula_event_detail_models import (
     AulaEventBooking,
     AulaEventDetail,
     AulaEventInvitation,
+    AulaEventTime,
+    AulaEventTimeSlot,
+    EVENT_ANSWERS,
+    PARTICIPANTS_MAX,
 )
 from .aula_message_thread_models import (
     AulaMessage,
     AulaMessageText,
     AulaMessageThread,
+    AulaMessageThreadPage,
     AulaThreadRecipient,
     AulaThreadRegardingChild,
 )
 from .aula_notification_models import(
+    AulaNotification,
     AulaNotificationBase,
+    AulaAdministrationNotification,
     AulaAlbumNotification,
     AulaCalendarEventNotification,
+    AulaDocumentNotification,
+    AulaFileScanningNotification,
     AulaGalleryNotification,
     AulaMessageNotification,
     AulaPostNotification,
     AulaPresenceNotification,
+    AulaScheduleNotification,
+    AulaTaggedInMediaNotification,
     NotificationArea,
+    NotificationModule,
     NotificationType,
     NotificationEventType,
+    AREA_MODELS,
+    MODULE_AREAS,
+    NOTIFICATION_MODELS,
     AULA_NOTIFICATION_TYPES,
+    notification_model,
+    opened_album,
+    shown_media,
+    shown_media_id,
+    tagged_media_id,
+    twin_key,
+)
+from .aula_presence_models import (
+    AulaPresenceActivityType,
+    AulaPresenceConfiguration,
+    AulaPresenceModuleType,
+    AulaPresencePermission,
+    AulaPresenceStatus,
+    AulaSickReportCheck,
+    AulaSickReportRoute,
+)
+from .aula_presence_plan_models import (
+    AulaGoHomeWithChild,
+    AulaPickupResponsibles,
+    AulaPickupSuggestion,
+    AulaPresencePlan,
+    AulaPresencePlanChange,
+    AulaPresencePlanOverlap,
+    AulaRelatedPerson,
+    AulaRepeatPattern,
+    AulaSpareTimeActivity,
+)
+from .aula_contact_models import (
+    AulaContact,
+    AulaContactChild,
+    AulaContactGuardian,
+    AulaGroup,
+)
+from .aula_gallery_models import (
+    AulaAlbum,
+    AulaAlbumMedia,
+    AulaMedia,
+)
+from .aula_post_models import (
+    AulaClosedDay,
+    AulaOpeningDay,
+    AulaPost,
+    AulaPostAttachment,
+    AulaPosts,
+)
+from .aula_vacation_models import (
+    AulaVacation,
+    AulaVacationDay,
+    AulaVacationRequest,
+    AulaVacationRequestDetail,
 )
 from .aula_profile_models import (
     AulaChildProfile,
@@ -90,7 +161,13 @@ __all__ = [
     'AulaEventDetailParser',
     'AulaMessageThreadParser',
     'AulaNotificationParser',
+    'AulaPresenceParser',
+    'AulaPresencePlanParser',
     'AulaProfileParser',
+    'AulaPostParser',
+    'AulaContactParser',
+    'AulaGalleryParser',
+    'AulaVacationParser',
     'AulaWeeklyPlanParser',
     'AulaEasyiqWeekplanParser',
     'AulaNewsletterParser',
@@ -110,24 +187,81 @@ __all__ = [
     'AulaEventBooking',
     'AulaEventDetail',
     'AulaEventInvitation',
+    'AulaEventTime',
+    'AulaEventTimeSlot',
+    'EVENT_ANSWERS',
+    'PARTICIPANTS_MAX',
     #message
     'AulaMessage',
     'AulaMessageText',
     'AulaMessageThread',
+    'AulaMessageThreadPage',
     'AulaThreadRecipient',
     'AulaThreadRegardingChild',
     #notification
+    'AulaNotification',
     'AulaNotificationBase',
+    'AulaAdministrationNotification',
     'AulaAlbumNotification',
     'AulaCalendarEventNotification',
+    'AulaDocumentNotification',
+    'AulaFileScanningNotification',
     'AulaGalleryNotification',
     'AulaMessageNotification',
     'AulaPostNotification',
     'AulaPresenceNotification',
+    'AulaScheduleNotification',
+    'AulaTaggedInMediaNotification',
     'NotificationArea',
-    'NotificationEventType',
+    'NotificationModule',
     'NotificationType',
+    'NotificationEventType',
+    'AREA_MODELS',
+    'MODULE_AREAS',
+    'NOTIFICATION_MODELS',
     'AULA_NOTIFICATION_TYPES',
+    'notification_model',
+    'opened_album',
+    'shown_media',
+    'shown_media_id',
+    'tagged_media_id',
+    'twin_key',
+    #presence
+    'AulaPresenceActivityType',
+    'AulaPresenceConfiguration',
+    'AulaPresenceModuleType',
+    'AulaPresencePermission',
+    'AulaPresenceStatus',
+    'AulaSickReportCheck',
+    'AulaSickReportRoute',
+    #presence plans
+    'AulaGoHomeWithChild',
+    'AulaPickupResponsibles',
+    'AulaPickupSuggestion',
+    'AulaPresencePlan',
+    'AulaPresencePlanChange',
+    'AulaPresencePlanOverlap',
+    'AulaRelatedPerson',
+    'AulaRepeatPattern',
+    'AulaSpareTimeActivity',
+    #posts
+    'AulaClosedDay',
+    'AulaOpeningDay',
+    'AulaAlbum',
+    'AulaContact',
+    'AulaContactChild',
+    'AulaContactGuardian',
+    'AulaGroup',
+    'AulaAlbumMedia',
+    'AulaMedia',
+    'AulaPost',
+    'AulaPostAttachment',
+    'AulaPosts',
+    #vacation
+    'AulaVacation',
+    'AulaVacationDay',
+    'AulaVacationRequest',
+    'AulaVacationRequestDetail',
     #profile
     'AulaChildProfile',
     'AulaDailyOverview',

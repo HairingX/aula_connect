@@ -6,7 +6,7 @@ from ..responses.get_messages_for_thread_response import *
 from ..responses.get_message_threads_response import *
 from ..utils.list_utils import list_without_none
 
-from .aula_message_thread_models import AulaMessage, AulaMessagePreview, AulaMessageText, AulaMessageThread, AulaThreadRecipient, AulaThreadRegardingChild
+from .aula_message_thread_models import AulaAttachmentKind, AulaMessage, AulaMessageAttachment, AulaMessagePreview, AulaMessageText, AulaMessageThread, AulaThreadRecipient, AulaThreadRegardingChild
 from .aula_parser import AulaParser
 
 class AulaMessageThreadParser(AulaParser):
@@ -16,10 +16,13 @@ class AulaMessageThreadParser(AulaParser):
     def parse_message_contact(data: AulaThreadRecipientData | None) -> AulaThreadRecipient :
         """A sender or recipient; raises ValueError for no data."""
         if not data: raise ValueError()
+        owner = data.get("mailBoxOwner") or {}
         result = AulaThreadRecipient(
             answer_directly_name = AulaMessageThreadParser._parse_str(data.get("answerDirectlyName")),
             full_name = AulaMessageThreadParser._parse_str(data.get("fullName")),
             metadata = AulaMessageThreadParser._parse_str(data.get("metadata")),
+            role = AulaMessageThreadParser._parse_str(owner.get("portalRole") or ""),
+            institution_profile_id = AulaMessageThreadParser._parse_nullable_int(owner.get("id")),
         )
         return result
 
@@ -69,8 +72,33 @@ class AulaMessageThreadParser(AulaParser):
             send_datetime = AulaMessageThreadParser._parse_datetime(data.get("sendDateTime"), fix_timezone=False),
             sender = AulaMessageThreadParser.parse_message_contact(data.get("sender")),
             text = AulaMessageThreadParser.parse_message_text(data.get("text")),
+            attachments = list_without_none(map(AulaMessageThreadParser.parse_attachment, data.get("attachments") or [])),
         )
         return result
+
+    @staticmethod
+    def parse_attachment(data: AulaMessageAttachmentData) -> AulaMessageAttachment | None:
+        """What is attached to a message, with where it opens only while Aula has it available,
+        as Aula's web app opens it; None for a document deleted, or one of no kind known."""
+        parse = AulaMessageThreadParser
+        available = data.get("status") == "available"
+        media, file, link, document = data.get("media"), data.get("file"), data.get("link"), data.get("document")
+        if media:
+            kind, url = AulaAttachmentKind.MEDIA, (media.get("file") or {}).get("url")
+        elif file:
+            kind, url = AulaAttachmentKind.FILE, file.get("url")
+        elif link:
+            kind, url = AulaAttachmentKind.LINK, link.get("url")
+        elif document is not None and document.get("isDeleted") is not True:
+            kind, url = AulaAttachmentKind.DOCUMENT, None
+        else:
+            return None
+        return AulaMessageAttachment(
+            name=parse._parse_str(data.get("name") or (file or (media or {}).get("file") or {}).get("name")),
+            kind=kind,
+            url=(url or None) if available else None,
+            thumbnail_url=(media.get("largeThumbnailUrl") or media.get("thumbnailUrl") or None) if media else None,
+        )
 
     @staticmethod
     def parse_message_preview(data: AulaThreadLatestMessageData | None) -> AulaMessagePreview | None:
@@ -107,6 +135,8 @@ class AulaMessageThreadParser(AulaParser):
             is_archived = data.get("isArchived") == True,
             is_thread_or_subscription_deleted = data.get("isThreadOrSubscriptionDeleted") == True,
             latest_message = AulaMessageThreadParser.parse_message_preview(data.get("latestMessage")),
+            last_read_message_id = str(data.get("lastReadMessageId") or "") or None,
+            subscription_id = subscription if isinstance(subscription := data.get("subscriptionId"), int) else None,
             marked = data.get("marked") == True,
             muted = data.get("muted") == True,
             read = data.get("read") == True,

@@ -26,7 +26,7 @@ classifiers = [
 requires-python = ">=3.14"
 dependencies = [
     "beautifulsoup4>=4.12.0",
-    "aiohttp>=3.9.0",
+    "aiohttp>=3.12.0",
     "mitid_connect>=0.1.1",
 ]
 
@@ -40,7 +40,7 @@ Releases = "https://github.com/HairingX/aula_connect/releases"
 where = ["src"]
 
 [tool.setuptools.package-data]
-aula_connect = ["py.typed", "shapes.json"]
+aula_connect = ["py.typed", "shapes.json", "notification_shapes.json", "relations.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -13,6 +13,7 @@ class AulaInstitutionProfileData(TypedDict):
 
 class AulaChildData(TypedDict):
     """A child of the user."""
+    hasCustodyOrExtendedAccess: NotRequired[bool|None]
     id: NotRequired[int|None]
     institutionCode: NotRequired[str|None]
     institutionProfile: NotRequired[AulaInstitutionProfileData|None]

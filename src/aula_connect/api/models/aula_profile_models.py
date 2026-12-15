@@ -10,7 +10,10 @@ class AulaProfilePicture:
     bucket: Optional[str|None] = None
     is_image_scaling_pending: Optional[bool|None] = None
     key: Optional[str|None] = None
+    scanning_status: Optional[str|None] = None
+    """Aula's scan of the picture, such as "available", "processing" or "blocked"."""
     url: Optional[str|None] = None
+    """Where the picture is; Aula's address expires within about an hour."""
 
 @dataclass
 class AulaInstitutionProfile:
@@ -46,6 +49,10 @@ class AulaChildProfile:
     short_name: str
     user_id: str
     profile_picture: Optional[AulaProfilePicture|None] = None
+    has_custody_or_extended_access: Optional[bool|None] = None
+    """Whether the user has custody of the child, or extended access to it, as the user's profile
+    context tells it, which Aula wants to change the child's planned times or who may fetch it;
+    None where Aula does not tell."""
 
 @dataclass
 class AulaProfile:
@@ -74,6 +81,7 @@ class AulaWidget:
     widget_id: str
     description: Optional[str|None] = None
     icon: Optional[str|None] = None
+    url: Optional[str|None] = None
     widget_supplier: Optional[str|None] = None
     widget_version: Optional[str|None] = None
 

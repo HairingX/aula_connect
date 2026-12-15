@@ -239,6 +239,23 @@ def test_what_tells_how_an_answer_is_built_is_kept() -> None:
     assert _replaced(answer) == answer
 
 
+def test_a_name_or_contact_detail_written_as_a_name_in_code_is_replaced_and_a_secret_so_written_hidden() -> None:
+    answer = {
+        "lastName": "MacDonald",
+        "userName": "jens.hansen",
+        "institutionName": "minskole.dk",
+        "email": "AnnSofie",
+        "login": "parent.user",
+        "event": "NewMessagePrivateInbox",
+    }
+    pseudonymiser = Pseudonymiser(KEY, ["parent.user"])
+    pseudonymiser.learn(answer)
+    replaced: dict[str, Any] = pseudonymiser.value(answer)
+    assert all(text not in json.dumps(replaced) for text in ("MacDonald", "jens", "hansen", "minskole", "AnnSofie", "parent"))
+    assert replaced["lastName"] == pseudonymiser.text("MacDonald") and replaced["login"] == "xxxxxxxxxxx"
+    assert replaced["event"] == "NewMessagePrivateInbox"
+
+
 def test_who_someone_is_is_replaced_in_every_field_that_names_them_and_a_municipality_by_its_code() -> None:
     answer = {"leaverNames": ["Clara", "Oscar"], "metadata": "Benjamin 2A", "municipalityCode": "791", "gender": "Female"}
     replaced: dict[str, Any] = _replaced(answer)

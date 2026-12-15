@@ -868,3 +868,34 @@ class TestEnsureValidToken(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# _send
+
+
+class TestSendTiming(unittest.TestCase):
+    """Tests for how long AulaProxyClient._send says a request took."""
+
+    def test_the_time_aula_took_is_logged_by_method_alone(self):
+        client = _make_proxy()
+        send = AsyncMock(return_value=_make_response(200, {"data": []}))
+        with patch("aula_connect.api.aula_proxy_client.monotonic", side_effect=[10.0, 11.25]):
+            with self.assertLogs(PROXY_LOGGER, level="DEBUG") as logs:
+                asyncio.run(client._send("gallery.getMedia", send))
+        self.assertEqual(logs.output, [f"DEBUG:{PROXY_LOGGER}:Finished gallery.getMedia in 1.250 seconds (success: True)"])
+
+    def test_the_time_logged_counts_every_attempt(self):
+        client = _make_proxy()
+        send = AsyncMock(side_effect=[_make_response(503), _make_response(200, {"data": []})])
+        with patch("aula_connect.api.aula_proxy_client.monotonic", side_effect=[10.0, 13.5]):
+            with self.assertLogs(PROXY_LOGGER, level="DEBUG") as logs:
+                asyncio.run(client._send("gallery.getMedia", send))
+        self.assertEqual(logs.output[-1], f"DEBUG:{PROXY_LOGGER}:Finished gallery.getMedia in 3.500 seconds (success: True)")
+
+    def test_the_time_is_logged_where_every_attempt_failed(self):
+        client = _make_proxy()
+        send = AsyncMock(side_effect=TimeoutError())
+        with patch("aula_connect.api.aula_proxy_client.monotonic", side_effect=[10.0, 100.0]):
+            with self.assertLogs(PROXY_LOGGER, level="DEBUG") as logs, self.assertRaises(TimeoutError):
+                asyncio.run(client._send("gallery.getMedia", send))
+        self.assertEqual(logs.output[-1], f"DEBUG:{PROXY_LOGGER}:Finished gallery.getMedia in 90.000 seconds (success: False)")

@@ -17,12 +17,14 @@ from aiohttp import web
 from multidict import CIMultiDict, CIMultiDictProxy
 
 from aula_connect import Anomaly, AnomalyKind, AulaClient, AulaLoginClient
+from aula_connect import read_marks
 from aula_connect.api.aula_errors import AulaCredentialError, MethodRefusedError, ParseError
 from aula_connect.api.aula_proxy_client import AulaProxyClient
 from aula_connect.capture import Recorder
 from aula_connect.http import HttpResponse, SentRequest
 from aula_connect.methods import known
 from aula_connect.shapes import KNOWN
+from aula_connect.catalog_read import NO_VALUES
 from aula_connect.testing import SimulatedAulaApi, SimulatedAulaLogin
 
 START = datetime(2026, 12, 28, tzinfo=timezone.utc)
@@ -66,6 +68,9 @@ def _account(aula: SimulatedAulaApi) -> None:
         "shortName": "AØ",
         "userId": "alma9921",
     }
+    aula.vacation_requests = [
+        {"responseId": 7701, "childId": 3301846, "title": "Juleferie", "startDate": "2026-12-21", "endDate": "2026-12-23"}
+    ]
     aula.daily_overviews = [
         {
             "id": 99001,
@@ -85,6 +90,7 @@ def _account(aula: SimulatedAulaApi) -> None:
         "id": 771234,
         "latestMessage": {"id": "m88123", "sendDateTime": "2026-12-28T08:00:00+00:00", "text": text},
         "regardingChildren": [],
+        "read": True,
         "recipients": [],
         "sensitive": False,
         "subject": "Tur for Alma",
@@ -93,7 +99,7 @@ def _account(aula: SimulatedAulaApi) -> None:
         thread,
         {**thread, "id": 771235, "sensitive": True},
         {**thread, "id": 771236},
-        {**thread, "id": 771237},
+        {**thread, "id": 771237, "read": False},
     ]
     aula.messages = {
         771234: [{"id": "m88123", "messageType": "Message", "sendDateTime": "2026-12-28T08:00:00+00:00", "sender": teacher, "text": text}],
@@ -140,8 +146,13 @@ def _account(aula: SimulatedAulaApi) -> None:
     aula.newsletters = [{"navn": "Alma Østergaard", "institutioner": [{"institution": "Kildebakkens Skole", "ugebreve": [{"indhold": "<p>Alma har fri</p>"}]}]}]
 
 
-def _read_everything(key: bytes = KEY) -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi]:
-    async def run() -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi]:
+def _read_everything(
+    key: bytes = KEY, answers: dict[str, Any] | None = None, seen: bool = False, notifications: list[dict[str, object]] | None = None
+) -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi, list[Any]]:
+    """What reading everything failed to read, the answers it gave, the client and the simulated
+    Aula, and what the client's recorder held after reading, before it gave its answers."""
+
+    async def run() -> tuple[list[str], dict[str, Any], AulaClient, SimulatedAulaApi, list[Any]]:
         async with (
             SimulatedAulaLogin() as login,
             SimulatedAulaApi(login=login) as aula,
@@ -150,6 +161,9 @@ def _read_everything(key: bytes = KEY) -> tuple[list[str], dict[str, Any], AulaC
             login_client = login.point(AulaLoginClient(session, "parent"))
             tokens = (await login_client.authenticate())["tokens"]
             _account(aula)
+            aula.answers.update(answers or {})
+            aula.reading_posts_sees_them = seen
+            aula.notifications = notifications if notifications is not None else []
             client = AulaClient(
                 session,
                 access_token=tokens["access_token"],
@@ -160,13 +174,10 @@ def _read_everything(key: bytes = KEY) -> tuple[list[str], dict[str, Any], AulaC
             )
             aula.point(client.api)
             failed = await client.read_everything(START, END)
-            return failed, client.responses(key), client, aula
+            raw = [exchange.response for exchange in client.api.recorder.exchanges()]
+            return failed, client.responses(key), client, aula, raw
 
     return asyncio.run(run())
-
-
-def _raw(client: AulaClient) -> list[Any]:
-    return [exchange.response for exchange in client.api.recorder.exchanges()]
 
 
 def _strings(value: Any) -> list[str]:
@@ -196,8 +207,9 @@ def _same_shape(original: Any, replaced: Any) -> None:
 
 
 def test_reading_everything_reads_each_kind_once_each_event_but_a_lesson_by_its_id_the_next_birthday_too_and_no_sensitive_thread() -> None:
-    failed, _, client, aula = _read_everything()
-    assert failed == []
+    failed, _, client, aula, _ = _read_everything()
+    assert [line for line in failed if ": not asked, as " not in line] == []
+    assert "search.findGroups: not asked, as it searches for a text" in failed
     birthdays = [exchange.url for exchange in client.api.recorder.exchanges() if "getBirthdayEvents" in exchange.url]
     assert any(f"start={START:%Y-%m-%d}" in url and f"end={(START + timedelta(days=28)):%Y-%m-%d}" in url for url in birthdays)
     assert aula.requests == [
@@ -206,7 +218,6 @@ def test_reading_everything_reads_each_kind_once_each_event_but_a_lesson_by_its_
         "profiles.getProfileMasterData",
         "presence.getDailyOverview",
         "messaging.getThreads",
-        "messaging.getMessagesForThread",
         "messaging.getMessagesForThread",
         "messaging.getMessagesForThread",
         "notifications.getNotificationsForActiveProfile",
@@ -220,44 +231,126 @@ def test_reading_everything_reads_each_kind_once_each_event_but_a_lesson_by_its_
         "easyiq",
         "aulaToken.getAulaToken",
         "minuddannelse",
+        "groups.getGroupsByContext",
+        *CATALOG,
+        "posts.getAllPosts",
+        "messaging.getThreads",
+        "notifications.getNotificationsForActiveProfile",
     ]
 
 
+CATALOG = [
+    "calendar.getDailyAggregatedEvents",
+    "calendar.getEventTypes",
+    "calendar.getImportantDates",
+    "commonFiles.getCommonFiles",
+    "consents.getConsentResponses",
+    "gallery.getAlbums",
+    "gallery.getMedia",
+    "gallery.getMediaById",
+    "CalendarFeed.getFeedConfigurations",
+    "CalendarFeed.getPolicyAnswer",
+    "messaging.getCommonInboxes",
+    "messaging.getFolders",
+    "Notifications.getNotificationSettingsForActiveProfile",
+    "posts.getAllPosts",
+    "comments.getComments",
+    "presence.getClosedDays",
+    "presence.getGeneralOpeningHours",
+    "presence.getOpeningHoursByInstitutionCodes",
+    "presence.getPickupResponsibles",
+    "presence.getPresenceConfigurationByChildIds",
+    "presence.getPresenceStates",
+    "presence.getPresenceTemplates",
+    "presence.getSpecificOpeningHourOverview",
+    "presence.getVacationAnnouncementsByChildren",
+    "presence.getVacationRegistrationsByChildren",
+    "presence.getVacationRegistrationResponse",
+    "presence.getGoHomeWithList",
+    "presence.getOverlappingPresenceTemplates",
+    "calendar.getBirthdayEventsForGroup",
+    "calendar.getDailyEventCountForGroup",
+    "calendar.geteventsbygroupid",
+    "groups.getGroupById",
+    "groups.getMembershipsLight",
+    "profiles.getContactlist",
+    "profiles.getContactlist",
+    "profiles.getContactlist",
+]
+"""Every method of the catalog that only reads and is not read for a model, nor for staff, each
+asked once, the items of a list after it; never a post by its id."""
+
+
+def test_reading_everything_never_reads_a_post_alone_as_that_may_tell_aula_it_was_read() -> None:
+    notification: dict[str, object] = {"notificationId": "PostSharedWithMe:4001:Badge", "notificationArea": "Posts", "notificationEventType": "PostSharedWithMe", "postId": 501}
+    failed, _, _, aula, _ = _read_everything(notifications=[notification])
+    assert "posts.getById" not in aula.requests
+    assert "posts.getById: not asked, as reading a post alone may tell Aula the post was read, and it is not asked until it is known that it does not" in failed
+
+
+def test_reading_everything_asks_every_method_that_only_reads_with_the_account_s_own_ids() -> None:
+    _, _, client, aula, _ = _read_everything()
+    urls = {exchange.endpoint: exchange.url for exchange in client.api.recorder.exchanges()}
+    posts = urls["posts.getAllPosts"]
+    assert "parent=profile" in posts
+    assert f"institutionProfileIds%5B%5D={aula.child['id']}" in posts
+    assert f"institutionProfileIds%5B%5D={aula.institution['id']}" in posts
+    assert "posts.getById" not in urls
+    assert "albumId=701" in urls["gallery.getMedia"] and "id=801" in urls["gallery.getMediaById"]
+    assert "groupId=1" in urls["groups.getGroupById"]
+
+
+def test_reading_everything_says_what_aula_answered_a_method_of_the_catalog_with_an_error() -> None:
+    async def gone(_request: Any) -> Any:
+        return web.json_response({"status": {"code": 40, "message": "Bad parameters"}, "data": None}, status=400)
+
+    failed, _, _, _, _ = _read_everything(answers={"posts.getAllPosts": gone})
+    assert "posts.getAllPosts: Aula answered code 40: Bad parameters" in failed
+    assert "comments.getComments: not asked, as there was nothing to ask it about" in failed
+
+
 def test_the_made_up_answers_have_every_shape_aula_was_seen_to_send_and_no_other() -> None:
-    _, _, client, _ = _read_everything()
-    asked = {f"{exchange.method} {exchange.endpoint}" for exchange in client.api.recorder.exchanges()}
-    assert set(KNOWN) <= asked
+    _, export, client, _, _ = _read_everything()
+    asked = {f"{exchange['method']} {exchange['endpoint']}" for exchange in export["exchanges"]}
+    assert {request for request in KNOWN if request.split(" ", 1)[1] not in NO_VALUES} <= asked
     assert [anomaly.detail for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_SHAPE] == []
 
 
 def test_every_method_this_library_asks_is_one_the_catalog_knows_asked_with_its_verb() -> None:
-    _, _, client, _ = _read_everything()
+    _, _, client, _, _ = _read_everything()
     asked = {(exchange.endpoint, exchange.method) for exchange in client.api.recorder.exchanges() if "." in exchange.endpoint}
     assert asked and all((found := known(name)) is not None and found.verb == verb for name, verb in asked), asked
 
 
 def test_the_answers_handed_out_hold_no_one_s_name_id_or_contact_and_no_token() -> None:
-    _, export, client, _ = _read_everything()
+    _, export, client, _, raw = _read_everything()
     text = json.dumps(export, ensure_ascii=False)
     for value in PERSONAL:
         assert value not in text, value
     assert "access_token" not in text
     assert "eyJ" not in text
-    assert "parent" not in text
+    assert '"parent"' not in text and "=parent" not in text
     for token in client.api.secrets():
         assert token not in text
     assert "Fortroligt" not in text
-    assert any(value in json.dumps(_raw(client), ensure_ascii=False) for value in PERSONAL)
+    assert any(value in json.dumps(raw, ensure_ascii=False) for value in PERSONAL)
+
+
+def test_reading_everything_asks_the_calendar_once_for_the_children_and_the_guardian_as_aula_s_portal_does() -> None:
+    """The answer to each method is kept once, so one request must hold every profile."""
+    _, _, _, aula, _ = _read_everything()
+    [body] = aula.bodies["calendar.getEventsByProfileIdsAndResourceIds"]
+    assert sorted(cast(dict[str, list[int]], body)["instProfileIds"]) == [3301845, 3301846]
 
 
 def test_the_answers_handed_out_keep_every_value_s_type_and_length() -> None:
-    _, export, client, _ = _read_everything()
-    for raw, exchange in zip(_raw(client), export["exchanges"]):
-        _same_shape(raw, exchange["response"])
+    _, export, _, _, raw = _read_everything()
+    for original, exchange in zip(raw, export["exchanges"]):
+        _same_shape(original, exchange["response"])
 
 
 def test_a_value_is_replaced_by_the_same_one_wherever_it_is() -> None:
-    _, export, _, _ = _read_everything()
+    _, export, _, _, _ = _read_everything()
     exchanges = {exchange["endpoint"]: exchange for exchange in export["exchanges"]}
     [profile] = exchanges["profiles.getProfilesByLogin"]["response"]["data"]["profiles"]
     [child] = profile["children"]
@@ -277,9 +370,9 @@ def test_a_value_is_replaced_by_the_same_one_wherever_it_is() -> None:
 
 
 def test_one_key_gives_the_same_answers_and_another_key_others() -> None:
-    _, first, _, _ = _read_everything()
-    _, again, _, _ = _read_everything()
-    _, other, _, _ = _read_everything(b"another key")
+    _, first, _, _, _ = _read_everything()
+    _, again, _, _, _ = _read_everything()
+    _, other, _, _, _ = _read_everything(b"another key")
     def answers(export: dict[str, Any]) -> list[Any]:
         return [(re.sub(r"//[^/]+", "", exchange["url"]), exchange["response"]) for exchange in export["exchanges"]]
 
@@ -288,7 +381,7 @@ def test_one_key_gives_the_same_answers_and_another_key_others() -> None:
 
 
 def test_the_answers_handed_out_say_the_api_version_and_the_type_at_each_place() -> None:
-    _, export, _, _ = _read_everything()
+    _, export, _, _, _ = _read_everything()
     assert export["aula_api_version"] == SimulatedAulaApi.VERSION
     shapes = export["shapes"]["GET presence.getDailyOverview"]
     assert shapes["data[].exitWith"] == ["str"]
@@ -318,7 +411,7 @@ def test_reading_everything_names_what_it_could_not_read_and_reads_the_rest() ->
             assert "meebook" not in aula.requests
             return failed
 
-    [failure] = asyncio.run(run())
+    [failure] = [line for line in asyncio.run(run()) if ": not asked, as " not in line]
     assert failure.startswith("daily overviews: ")
 
 
@@ -444,9 +537,23 @@ def test_reading_everything_gives_up_where_only_a_new_login_helps(monkeypatch: p
         asyncio.run(run())
 
 
-def test_reading_everything_reads_the_messages_of_every_thread_not_marked_sensitive() -> None:
-    _, _, _, aula = _read_everything()
-    assert aula.requests.count("messaging.getMessagesForThread") == 3
+def test_reading_everything_reads_the_messages_of_every_thread_already_read_and_not_marked_sensitive() -> None:
+    _, _, client, aula, _ = _read_everything()
+    asked = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getMessagesForThread"]
+    assert aula.requests.count("messaging.getMessagesForThread") == 2
+    assert [url for url in asked if "threadId=771234" in url] and [url for url in asked if "threadId=771236" in url]
+
+
+def test_reading_everything_never_asks_the_messages_of_a_thread_unread() -> None:
+    _, _, client, _, _ = _read_everything()
+    asked = [exchange.url for exchange in client.api.recorder.exchanges() if exchange.endpoint == "messaging.getMessagesForThread"]
+    assert asked and not [url for url in asked if "threadId=771237" in url]
+
+
+def test_reading_everything_asks_the_contact_list_of_every_group_of_the_children() -> None:
+    _, export, _, _, _ = _read_everything()
+    asked = [exchange["url"] for exchange in export["exchanges"] if exchange["endpoint"] == "profiles.getContactlist"]
+    assert len(asked) == 3
 
 
 def _client_run[T](act: Callable[[AulaClient, SimulatedAulaApi], Awaitable[T]]) -> T:
@@ -574,8 +681,12 @@ def test_reading_refuses_a_method_that_does_not_only_get(method: str) -> None:
         ("documents.getSecureDocuments", {"index": 0}, "secure documents"),
         ("calendar.getEventsByProfileIdsAndResourceIds", None, "asked with POST, with a body"),
         ("presence.getDailyOverview", {"childIds": [1]}, "asked with GET, without a body"),
+        ("calendar.getEventsForInstitutions", None, "for the institution's staff"),
+        ("profiles.getAdditionalDataResponsesForOwner", None, "answers about a person"),
+        ("profiles.markOnboardingCompleted", None, "it changes Aula"),
         ("messaging.getUnknownThing", None, "is not known"),
         ("calendar.updateSomething", None, "is not known"),
+        ("calendar.getSomethingNew", {"from": "x"}, "asked only with GET, without a body"),
     ],
 )
 def test_reading_refuses_what_the_catalog_says_is_not_asked_so_and_asks_aula_nothing(method: str, body: dict[str, Any] | None, says: str) -> None:
@@ -689,3 +800,25 @@ def test_reading_everything_looks_for_the_next_birthday_four_weeks_at_a_time_a_y
         return periods
 
     assert _client_run(act) == asked
+
+
+def test_reading_everything_reads_the_marks_of_what_was_seen_again_and_tells_that_none_moved() -> None:
+    _, responses, _, _, _ = _read_everything()
+    marks = {mark["method"]: mark for mark in responses["read_marks"]}
+    assert list(marks) == ["posts.getAllPosts", "messaging.getThreads", "notifications.getNotificationsForActiveProfile"]
+    assert all(mark["moved"] == 0 for mark in marks.values())
+    assert marks["posts.getAllPosts"]["before"] == marks["posts.getAllPosts"]["after"] == "2026-11-20T08:00:00+00:00"
+
+
+def test_reading_everything_tells_when_reading_the_feed_moved_when_the_posts_were_last_seen() -> None:
+    _, responses, _, _, _ = _read_everything(seen=True)
+    [feed] = [mark for mark in responses["read_marks"] if mark["method"] == "posts.getAllPosts"]
+    assert feed["moved"] == 1 and feed["before"] != feed["after"] and feed["seconds"] >= 0
+
+
+def test_the_marks_of_what_was_seen_are_read_again_no_sooner_than_their_time_after_the_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(read_marks, "RECHECK_AFTER", timedelta(seconds=0.5))
+    _, responses, _, _, _ = _read_everything()
+    assert all(mark["seconds"] >= 0.5 for mark in responses["read_marks"])

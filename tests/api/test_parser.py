@@ -1,4 +1,7 @@
-from datetime import date, datetime, time, timedelta, timezone
+import time as clock
+from collections.abc import Iterator
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -105,6 +108,33 @@ def test_a_time_aula_sends_as_utc_is_read_in_the_institutions_zone() -> None:
     finally:
         set_time_zone(None)
     assert now().tzinfo is not None
+
+
+@pytest.fixture
+def in_copenhagen(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The system's zone is Copenhagen's."""
+    monkeypatch.setenv("TZ", "Europe/Copenhagen")
+    clock.tzset()
+    try:
+        yield
+    finally:
+        monkeypatch.undo()
+        clock.tzset()
+        set_time_zone(None)
+
+
+@pytest.mark.parametrize("zone", [None, ZoneInfo("Europe/Copenhagen")], ids=["system", "set"])
+@pytest.mark.usefixtures("in_copenhagen")
+def test_a_time_takes_the_offset_of_its_own_season_whenever_it_is_read(zone: tzinfo | None) -> None:
+    set_time_zone(zone)
+    winter = AulaParser._parse_datetime("2027-01-14T23:00:00+00:00", fix_timezone=False)
+    summer = AulaParser._parse_datetime("2027-07-14T22:00:00+00:00", fix_timezone=False)
+    assert [(read.date(), read.hour, read.utcoffset()) for read in (winter, summer)] == [
+        (date(2027, 1, 15), 0, timedelta(hours=1)),
+        (date(2027, 7, 15), 0, timedelta(hours=2)),
+    ]
+    fixed = [AulaParser._parse_datetime(f"2027-{month}-02T08:00:00+00:00", fix_timezone=True) for month in ("01", "07")]
+    assert [(read.hour, read.utcoffset()) for read in fixed] == [(8, timedelta(hours=1)), (8, timedelta(hours=2))]
 
 
 def test_none_is_left_out_of_a_list() -> None:

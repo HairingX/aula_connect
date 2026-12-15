@@ -1,8 +1,9 @@
 """The events of Aula's calendar."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, List, Optional
+from .aula_parser import local_day
 
 @dataclass
 class AulaCalendarEventTimeSlotEntryIndex:
@@ -85,7 +86,8 @@ class AulaCalendarEvent:
     has_attachments: Whether the event has file attachments
     id: Unique event ID
     requires_new_answer: Whether a new response is needed (for bookable meetings)
-    repeating: Always observed as None — purpose unknown.
+    repeating: Whether the event repeats, as Aula's portal tells it: by Aula's `repeating` being
+        non-null. Each event listed is one occurrence, which starts on its own day.
     response_required: Whether a response is required from the guardian
     response_status: Guardian's response to an event invitation. Observed on type="event", but should be used if set on any type. Known values:
         - "accepted": Invitation accepted
@@ -114,7 +116,13 @@ class AulaCalendarEvent:
     type: str
     lesson: Optional[AulaCalendarEventLesson|None] = None
     primary_resource: Optional[AulaCalendarEventResource|None] = None
-    repeating: Optional[bool|None] = None
+    repeating: bool = False
     response_deadline: Optional[datetime|None] = None
     response_status: Optional[str|None] = None
     time_slot: Optional[AulaCalendarEventTimeSlot|None] = None
+
+    @property
+    def occurrence(self) -> date | None:
+        """The occurrence the event is, where it repeats: the day it starts in the institution's
+        time zone, by which Aula's portal reads and answers it; None where it does not repeat."""
+        return local_day(self.start_datetime) if self.repeating else None

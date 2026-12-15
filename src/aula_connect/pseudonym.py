@@ -330,12 +330,12 @@ class Pseudonymiser:
             return int(self._id(text)) if _is_id_key(key) or known else value
         if _is_id_key(key):
             return self._id(value)
-        if _CODE.fullmatch(value):
-            return value
         if _is_name_key(key):
             return self._name(value)
         if _CONTACT.search(key):
             return self._contact(value) if value.strip() else value
+        if _CODE.fullmatch(value):
+            return self._unsecret(value)
         if _URL.match(value):
             return self.url(value)
         return self.text(value, words)
@@ -349,10 +349,14 @@ class Pseudonymiser:
         if isinstance(value, list):
             return [self._bare(item, key) for item in cast(list[Any], value)]
         if isinstance(value, str):
-            secrets = "|".join(re.escape(secret) for secret in sorted(self._secrets, key=len, reverse=True))
-            pattern = f"{_TOKEN}|{secrets}" if secrets else _TOKEN
-            return re.sub(pattern, lambda match: _hidden(match.group()), value)
+            return self._unsecret(value)
         return value
+
+    def _unsecret(self, value: str) -> str:
+        """`value` with its secrets and tokens as many "x", the rest as it is."""
+        secrets = "|".join(re.escape(secret) for secret in sorted(self._secrets, key=len, reverse=True))
+        pattern = f"{_TOKEN}|{secrets}" if secrets else _TOKEN
+        return re.sub(pattern, lambda match: _hidden(match.group()), value)
 
     def _dict_key(self, name: str) -> str:
         return self._id(name) if name.isdigit() else name

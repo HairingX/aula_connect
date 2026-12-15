@@ -1,6 +1,6 @@
 """Aula's message threads and their messages."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from typing import List, Optional
@@ -11,6 +11,9 @@ class AulaMessageType(StrEnum):
     RECIPIENTS_ADDED= "RecipientsAdded"
     RECIPIENTS_REMOVED = "RecipientsRemoved"
     MESSAGE = "Message"
+    MESSAGE_EDITED = "MessageEdited"
+    MESSAGE_DELETED = "MessageDeleted"
+    AUTO_REPLY = "AutoReply"
 
 @dataclass
 class AulaThreadRecipient:
@@ -18,11 +21,38 @@ class AulaThreadRecipient:
     answer_directly_name: str
     full_name: str
     metadata: str
+    role: str = ""
+    """Their role in Aula: "employee", "guardian" or "child"; empty where Aula does not say."""
+    institution_profile_id: int | None = None
+    """The institution profile whose mailbox it is, where Aula says."""
 
 @dataclass
 class AulaMessageText:
     """The text of a message."""
     html: str
+
+class AulaAttachmentKind(StrEnum):
+    """What is attached to a message."""
+    FILE = "file"
+    MEDIA = "media"
+    """A picture or a video."""
+    LINK = "link"
+    """A link to a file elsewhere, such as OneDrive or Google Drive."""
+    DOCUMENT = "document"
+    """A document of Aula's own documents, opened in Aula alone."""
+
+
+@dataclass
+class AulaMessageAttachment:
+    """What is attached to a message."""
+    name: str
+    kind: AulaAttachmentKind
+    url: str | None
+    """Where it opens, for a while, as Aula's links to files expire; None for a document, and
+    for one Aula does not have available."""
+    thumbnail_url: str | None = None
+    """A small picture of a picture or a video."""
+
 
 @dataclass
 class AulaMessage:
@@ -35,6 +65,7 @@ class AulaMessage:
     recipients: Optional[List[AulaThreadRecipient]|None] = None
     sender: Optional[AulaThreadRecipient|None] = None
     text: Optional[AulaMessageText|None] = None
+    attachments: List[AulaMessageAttachment] = field(default_factory=lambda: list[AulaMessageAttachment]())
 
 @dataclass
 class AulaMessagePreview:
@@ -68,3 +99,15 @@ class AulaMessageThread:
     subject: str
     creator: Optional[AulaThreadRecipient|None] = None
     latest_message: Optional[AulaMessagePreview|None] = None
+    last_read_message_id: str | None = None
+    """The newest message the user has read, by the thread's own read mark; None where none."""
+    subscription_id: int | None = None
+    """The user's subscription to the thread, which its read mark belongs to; None where Aula
+    sends none."""
+
+
+@dataclass
+class AulaMessageThreadPage:
+    """A page of the user's threads, the newest first, and whether Aula has more after it."""
+    threads: List[AulaMessageThread]
+    more: bool
