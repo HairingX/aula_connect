@@ -113,20 +113,20 @@ class NotificationArea(StrEnum):
 
 
 class NotificationModule(StrEnum):
-    """A part of Aula whose badge notifications Aula's portal clears at once ("Ryd notifikationer fra")."""
+    """A part of Aula whose badge notifications Aula's portal clears at once ("clear notifications from")."""
 
     MESSAGES = "messages"
-    """Beskeder."""
+    """Messages."""
     CALENDAR = "calendar"
-    """Kalender."""
+    """Calendar."""
     OVERVIEW = "overview"
-    """Overblik."""
+    """Overview: the posts and the scanned files."""
     GALLERY = "gallery"
-    """Galleri."""
+    """Gallery."""
     DOCUMENTS = "documents"
-    """Dokumenter."""
+    """Documents."""
     PRESENCE = "presence"
-    """Komme/gå."""
+    """Presence: coming and going."""
 
 
 MODULE_AREAS: Mapping[NotificationModule, tuple[NotificationArea, ...]] = {

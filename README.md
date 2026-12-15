@@ -52,8 +52,8 @@ is not kept with the answers (below), as it may hold what the user wrote. What A
 not send is refused with `ValueError`, before anything is sent.
 
 - **Presence module.** `get_presence_configurations(children)` tells, per child, what the
-  guardian's dashboard may do with each part of Aula's presence module (Komme/gå), such as
-  `report_sick` or `vacation`: `deactivated`, `readable` or `editable`, and the ways home it
+  guardian's dashboard may do with each part of Aula's presence module, its coming and going,
+  such as `report_sick` or `vacation`: `deactivated`, `readable` or `editable`, and the ways home it
   offers the child (`activity_types()`: picked up, deciding itself, sent home, going home with
   another child).
 - **Reporting sick.** `report_sick(child)` reports the child sick today, once, and
@@ -87,14 +87,14 @@ not send is refused with `ValueError`, before anything is sent.
   `TabulexError`, whose text holds none of Tabulex's data, and a sick report that went out without
   a good answer `WriteUnconfirmedError`, as Aula's writes do. Tabulex's answers are kept with
   Aula's, and `read_everything` reads its children and their days.
-- **News feed ("Overblik").** `get_posts(profiles, limit=20)` reads the newest posts: each
+- **News feed.** `get_posts(profiles, limit=20)` reads the newest posts: each
   one's title, text (HTML), when it was written, whether it is important and from when to when,
   its author, the groups it is shared with, the children Aula relates it to, and what is attached;
   and `last_seen`, which Aula moves to the moment of every read, so it tells nothing new. What is
   new to the guardian is what Aula's notifications are about, a post's naming its `post_id`.
   `get_post(post_id)` reads one post alone, as Aula's portal does when it is opened; that may
   tell Aula the post was read.
-- **Gallery ("Galleri").** `get_albums(profiles, limit=20)` reads the newest albums shared with
+- **Gallery.** `get_albums(profiles, limit=20)` reads the newest albums shared with
   the children, asked for them alone as Aula's portal asks for a guardian: each one's title, description, when and by whom it was made, and
   small pictures of it; `get_album_media(profiles, album_id, index=0, limit=60)` an album's
   pictures and videos, the newest first, each with a picture of it at two sizes, its file, the
@@ -107,12 +107,12 @@ not send is refused with `ValueError`, before anything is sent.
   has only the fields Aula was seen to send of its kind or its web app reads of it, each None
   where Aula leaves it out or sends a value of another kind. One of a type and an area not known
   is read all the same, with the names Aula sent (`docs/aula-notifications.md`).
-- **Seen ("Markér som læst").** `delete_notifications(notifications)` tells Aula the guardian has
+- **Seen.** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes
   them, and the post or picture is new no more. Each is deleted with its twin, the same
   notification shown as a badge or as an alert, found among those last read by the first two
   parts of its id; the notifications deleted are given back.
-  `clear_notifications(modules)` clears parts of Aula as its portal's "Ryd notifikationer fra"
+  `clear_notifications(modules)` clears parts of Aula as its portal's "clear notifications from"
   does: Aula deletes the badges of their areas (`NotificationModule`: messages, calendar,
   overview, gallery, documents and presence).
   `mark_album_opened(album_id)` deletes what opening an album in Aula's portal deletes: its
@@ -123,18 +123,18 @@ not send is refused with `ValueError`, before anything is sent.
 - **Closed days and opening hours.** `get_closed_days(children)` lists the days the children's
   institutions are closed, such as a holiday, by name; `get_opening_hours(children, start, end)`
   their hours day by day, a day the institution is closed among them.
-- **Vacation ("Ferie/fri").** `get_vacations(children)` lists the vacations registered;
+- **Vacation and time off.** `get_vacations(children)` lists the vacations registered;
   `add_vacation(children, start, end, comment="")` registers one, whole days from `start` to
   `end`: the start today or later, the end at most a year after it, the comment at most 250
   characters; `delete_vacation(vacation_id)` deletes one of the login's children's, where Aula
   lets it be changed.
-- **Vacation requests ("Ferieanmodning").** `get_vacation_requests(children)` lists the
+- **Vacation requests.** `get_vacation_requests(children)` lists the
   institutions' requests, each with `missing_answer` and its `response_deadline`;
   `get_vacation_request(response_id)` reads one with its answer as it stands; and
   `answer_vacation_request(response_id, days, comment="")` answers it, for each weekday of its
   period from today whether the child comes, with entry and exit times where the request asks
   for them, while its deadline has not passed.
-- **Planned coming and going ("Tider").** `get_presence_plans(children, start, end)` reads the
+- **Planned coming and going.** `get_presence_plans(children, start, end)` reads the
   children's plans day by day, a week at a time from its Monday as Aula's portal does: how each
   goes home, when it comes and goes, who fetches it, the comment, a spare time activity and the
   plan's repeat. `save_presence_plan(child, change)` saves a child's plan for a weekday from today
@@ -146,7 +146,7 @@ not send is refused with `ValueError`, before anything is sent.
   read holds what the change sent, its default times and words' spacing aside. Each change needs the child's
   `has_custody_or_extended_access`. Opening hours, closed days and vacations are not checked:
   read them first.
-- **Invitations and meetings ("Kalender").** `get_event(event_id, occurrence=None)` reads one
+- **Invitations and meetings.** `get_event(event_id, occurrence=None)` reads one
   event as Aula's portal does when it is opened, an occurrence of a repeating one by its day
   (`occurrence` of an event listed or read: the day it starts in the institution's time zone): the
   invitations and their answers, whether it asks how many come and how many may, and a meeting's
@@ -161,12 +161,12 @@ not send is refused with `ValueError`, before anything is sent.
   up: Aula's portal warns that this declines it for every guardian, and that no time can be
   booked after. Each is refused once the deadline has passed. A time full as Aula told it, or
   taken meanwhile, raises `TimeSlotTakenError`.
-- **Who fetches ("Henteansvarlige").** `get_pickup_responsibles(children)` gives the people Aula
+- **Who fetches.** `get_pickup_responsibles(children)` gives the people Aula
   relates to each child and the names saved for it; `add_pickup_name(children, name)` saves a
   name of 2 to 100 characters for the children, and `delete_pickup_suggestion(suggestion_id)`
   deletes one saved for the login's children. `get_go_home_with(child)` lists the children a
   child may go home with, each named as a plan names it (`exit_with`).
-- **Contact lists ("Kontakter").** `get_groups(children)` gives the groups each child is in,
+- **Contact lists.** `get_groups(children)` gives the groups each child is in,
   such as its class and its after-school club, by the child's id, the one Aula's portal shows
   first marked `default`; `get_contacts(group_id)` the guardians of a group's contact list by
   name, each with the children they are a guardian of and what they let Aula show of how to reach
@@ -205,11 +205,11 @@ not send is refused with `ValueError`, before anything is sent.
     to, as in `'/api/children/' + child.Cpr`, with that value's name as a placeholder - and
     reads with GET, sent as the app's own requests are (with the XSRF token a site set, as
     AngularJS sends it), those on a site the chain reached whose path names no change (no
-    delete, save, send, meld, log off and the like): those like an API's first, a relative one
-    against the page's base and each API base the code names, at most 60; then, at most 20,
-    those whose placeholder (`{childId}`, `:id`) or query (`?barnId`) a key of an earlier JSON
-    answer fills; once an answer hands out a token, the reads after it send it as a bearer
-    token, as an app does;
+    delete, save, send, report, log off and the like, in English or Danish): those like an API's
+    first, a relative one against the page's base and each API base the code names, at most 60;
+    then, at most 20, those whose placeholder (`{childId}`, `:id`) or query (`?barnId`) a key of
+    an earlier JSON answer fills; once an answer hands out a token, the reads after it send it as
+    a bearer token, as an app does;
   - then it reads each of `reads` with GET, an address or a path against the page, at most 30.
 
   A widget's probe reads no more after 150 seconds, and counts what it did not read. It posts

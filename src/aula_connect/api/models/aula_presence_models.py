@@ -1,4 +1,4 @@
-"""Aula's presence module (Komme/gå): a child's status, what a guardian may do, and how a child is reported sick."""
+"""Aula's presence module, its coming and going: a child's status, what a guardian may do, and how a child is reported sick."""
 
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
@@ -34,13 +34,13 @@ class AulaPresenceModuleType(StrEnum):
 class AulaPresenceActivityType(IntEnum):
     """How a child goes home on a day, as Aula numbers it."""
     PICKED_UP_BY = 0
-    """Fetched by someone ("Hentes af"), named in the plan."""
+    """Fetched by someone, named in the plan."""
     SELF_DECIDER = 1
-    """Goes when it decides, within an interval ("Selvbestemmer")."""
+    """Goes when it decides, within an interval."""
     SEND_HOME = 2
-    """Sent home at a time ("Send hjem")."""
+    """Sent home at a time."""
     GO_HOME_WITH = 3
-    """Goes home with another child ("Gå hjem med"), named in the plan."""
+    """Goes home with another child, named in the plan."""
 
 
 class AulaPresencePermission(StrEnum):

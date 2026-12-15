@@ -1,4 +1,4 @@
-"""A child's planned coming and going in Aula's presence module ("Komme/gå", its "Tider"), and who may fetch it."""
+"""A child's planned coming and going in Aula's presence module, its tab of times, and who may fetch it."""
 
 from dataclasses import dataclass
 from datetime import date, time
@@ -26,7 +26,7 @@ class AulaSpareTimeActivity:
 
 @dataclass
 class AulaPresencePlan:
-    """A child's plan for one day, as Aula's portal shows it in "Tider"."""
+    """A child's plan for one day, as Aula's portal shows it in its tab of times."""
     id: int | None
     """The id of the plan the day is part of, which a repeat is deleted by; None where Aula tells none."""
     child_id: int

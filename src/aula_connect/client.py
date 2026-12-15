@@ -781,7 +781,7 @@ class AulaClient:
 
     async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
         """Delete the user's badge notifications of `modules`, parts of Aula, as Aula's portal's
-        "Ryd notifikationer fra" does; sent once, never again.
+        "clear notifications from" does; sent once, never again.
 
         Raises:
             ValueError: No part, or one Aula's portal does not clear, is given.
