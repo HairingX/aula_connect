@@ -6,9 +6,6 @@ profiles, daily overviews (presence), calendars, birthdays, messages, notificati
 plans (Meebook, EasyIQ, MinUddannelse), newsletters, the news feed's posts, the gallery's albums
 and pictures, and the days and hours the institutions are open into typed models.
 
-It is the library the Home Assistant integration
-[ha_aula_connect](https://github.com/HairingX/ha_aula_connect) is built on.
-
 It is asynchronous, and runs on the [aiohttp](https://docs.aiohttp.org) session the caller gives
 it. A login's cookies are its own, so each login and each client has a session of its own, not one
 shared with other services:
