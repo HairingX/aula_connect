@@ -21,7 +21,7 @@ class AulaContactChild:
     name: str
     first_name: str
     relation: str
-    """What the contact is to the child, in Aula's words, such as "Mor"; empty where Aula does not say."""
+    """What the contact is to the child, in Aula's words, such as `Mor` (mother); empty where Aula does not say."""
 
 
 @dataclass
@@ -31,7 +31,7 @@ class AulaContactGuardian:
     name: str
     first_name: str
     relation: str
-    """What the guardian is to the child, in Aula's words, such as "Mor"; empty where Aula does not say."""
+    """What the guardian is to the child, in Aula's words, such as `Mor` (mother); empty where Aula does not say."""
     address: str | None
     """The street, the postal code and the district on one line."""
     home_phone: str | None

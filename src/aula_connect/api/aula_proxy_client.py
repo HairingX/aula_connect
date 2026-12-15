@@ -825,7 +825,7 @@ class AulaProxyClient:
 
     async def decline_meeting(self, event_id: int, child: AulaChildProfile) -> None:
         """Decline the meeting `event_id` for the child, by its time booked, as Aula's portal's
-        "Afslå samtale for mit barn" does; sent once.
+        "decline the meeting for my child" does; sent once.
 
         Aula's portal warns that this declines it for all the child's guardians, takes it from
         their calendars, and that no other time can be chosen after. The meeting is read first,
@@ -1068,7 +1068,7 @@ class AulaProxyClient:
 
     async def clear_notifications(self, modules: Sequence[NotificationModule]) -> None:
         """Delete the user's badge notifications of `modules`, parts of Aula, as Aula's portal
-        does when told to clear them ("Ryd notifikationer fra"); sent once, never again.
+        does when told to clear them ("clear notifications from"); sent once, never again.
 
         Aula deletes the badges of the areas Aula's portal counts under each part: messages,
         calendar, posts and file scanning under overview, gallery, documents and presence. They
@@ -1541,7 +1541,7 @@ class AulaProxyClient:
         return None if value is None else _clock(value)
 
     async def delete_presence_plan_repeat(self, child: AulaChildProfile, plan_id: int, day: date) -> None:
-        """Delete the child's repeating plan `plan_id` from `day` on, as Aula's portal's "Fjern denne gentagelse" does; sent once.
+        """Delete the child's repeating plan `plan_id` from `day` on, as Aula's portal's "remove this repeat" does; sent once.
 
         The child's plans that day are read first.
 
@@ -1658,7 +1658,7 @@ class AulaProxyClient:
         await self._write("messaging.setLastReadMessage", body)
 
     async def mark_thread_unread(self, thread: AulaMessageThread) -> bool:
-        """Tell Aula the user has not read `thread`, as "Markér som ulæst" in Aula's portal does;
+        """Tell Aula the user has not read `thread`, as "mark as unread" in Aula's portal does;
         whether it was sent, which it is not for a thread Aula told no subscription of.
 
         Raises:

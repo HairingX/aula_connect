@@ -132,7 +132,7 @@ Aula's web app deletes notifications as the user sees what they are about
 - **Pictures shown** delete the badges of each picture or video new (`NewMedia`, by its
   `mediaId`) or the user is tagged in (`TaggedInMedia`, by the id its notification's id names),
   and not their alerts: `shown_media` selects them, and `mark_media_shown` deletes them.
-- **Clearing a part of Aula** ("Ryd notifikationer fra") deletes the badges of its areas, sent
+- **Clearing a part of Aula** (Aula's "clear notifications from") deletes the badges of its areas, sent
   once by `notifications.deleteBadgeNotificationByModule`, which takes the part's name, not an
   area's: `messages` (Messages), `calendar` (Calendar), `overview` (Posts and FileScanning),
   `gallery` (Gallery), `documents` (Documents) and `presence` (Presence). An album's

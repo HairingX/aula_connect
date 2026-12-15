@@ -9,7 +9,7 @@ from typing import List
 
 @dataclass
 class AulaVacation:
-    """A vacation or time off a guardian registered for a child ("Ferie/fri"), whole days."""
+    """A vacation or time off a guardian registered for a child, whole days."""
     id: int
     """The id of the calendar event Aula keeps it as."""
     child_id: int

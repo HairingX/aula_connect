@@ -2,7 +2,7 @@
 
 A Python library for the Danish school platform Aula: it logs in through MitID and reads the
 children's profiles, daily overviews, calendars, messages, notifications, weekly plans and
-newsletters into typed models. The Home Assistant integration `ha_aula_connect` is built on it.
+newsletters into typed models.
 
 ## This library
 
