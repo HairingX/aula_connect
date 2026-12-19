@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
+from enum import StrEnum
 from typing import List
+
+from ..unknown import AulaUnknown
 
 
 @dataclass
@@ -59,17 +62,28 @@ class AulaClosedDay:
     end_date: date
 
 
+class AulaOpeningHoursType(StrEnum):
+    """Aula's kind of an institution's day of opening hours."""
+    GENERAL_OPENING_HOURS = "general_opening_hours"
+    """The institution's general hours."""
+    SPECIFIC_OPENING_HOURS = "specific_opening_hours"
+    """Hours of the day alone, which Aula's portal calls changed opening hours."""
+    DEFAULT_OPENING_HOURS = "default_opening_hours"
+    """Aula's placeholder for a day with no hours set."""
+    CLOSED_DAY = "closed_day"
+    """A day the institution is closed."""
+
+
 @dataclass
 class AulaOpeningDay:
     """An institution's hours on one day."""
     institution_code: str
     day: date
-    kind: str
-    """Aula's kind of day: "general_opening_hours", "specific_opening_hours", "default_opening_hours" or "closed_day"."""
+    kind: AulaOpeningHoursType | AulaUnknown
     open_time: time | None
     close_time: time | None
 
     @property
     def closed(self) -> bool:
         """Whether the institution is closed that day."""
-        return self.kind == "closed_day"
+        return self.kind is AulaOpeningHoursType.CLOSED_DAY

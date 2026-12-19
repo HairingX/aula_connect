@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import pytest
 
+from aula_connect import AulaUnknown
 from aula_connect.api.models import constants
 from aula_connect.api.models.aula_calendar_parser import AulaCalendarParser
 from aula_connect.api.models.aula_message_thread_parser import AulaMessageThreadParser
@@ -89,7 +90,7 @@ def test_a_notification_not_known_or_with_a_field_not_readable_is_kept_without_l
         parsed = AulaNotificationParser.parse_notifications(cast(Any, notifications))
     assert "Alma Example" not in caplog.text
     unknown, message = parsed
-    assert type(unknown) is AulaNotification and unknown.notification_area == "Vacation" and unknown.area is None
+    assert type(unknown) is AulaNotification and unknown.area == AulaUnknown("notifications.getNotificationsForActiveProfile notificationArea", "Vacation")
     assert isinstance(message, AulaMessageNotification) and message.thread_id is None
     assert "Failed to parse a notification, skipping it: ValueError" in caplog.text
 

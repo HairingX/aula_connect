@@ -5,6 +5,7 @@ from typing import Any, List
 
 from ..responses.get_all_posts_response import AulaGetAllPostsResponse, AulaGetPostByIdResponse, AulaPostAttachmentData, AulaPostData
 from ..responses.get_opening_hours_response import AulaGetClosedDaysResponse, AulaGetOpeningHoursResponse
+from .aula_open_enums import OPENING_HOURS_TYPE
 from .aula_parser import AulaParser
 from .aula_post_models import AulaClosedDay, AulaOpeningDay, AulaPost, AulaPostAttachment, AulaPosts
 
@@ -95,7 +96,7 @@ class AulaPostParser(AulaParser):
             AulaOpeningDay(
                 institution_code=parse._parse_str(institution.get("institutionCode")),
                 day=parse._parse_date(day.get("date")),
-                kind=parse._parse_str(day.get("type")),
+                kind=OPENING_HOURS_TYPE.read(parse._parse_str(day.get("type"))),
                 open_time=parse._parse_nullable_time(day.get("openTime") or None, fix_timezone=False),
                 close_time=parse._parse_nullable_time(day.get("closeTime") or None, fix_timezone=False),
             )

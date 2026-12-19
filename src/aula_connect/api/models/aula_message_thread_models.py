@@ -5,6 +5,8 @@ from datetime import datetime
 from enum import StrEnum
 from typing import List, Optional
 
+from ..unknown import AulaUnknown
+
 
 class AulaMessageType(StrEnum):
     """What a message in a thread is."""
@@ -58,7 +60,7 @@ class AulaMessageAttachment:
 class AulaMessage:
     """A message of a thread."""
     id: str
-    message_type: str
+    message_type: AulaMessageType | AulaUnknown
     send_datetime: datetime
     can_reply_to_message: Optional[bool|None] = None
     has_attachments: Optional[bool|None] = None

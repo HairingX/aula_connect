@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 from datetime import datetime, time
 from typing import List, Optional
+
+from ..unknown import AulaUnknown
+from .aula_presence_models import AulaPresenceStatus
+
 @dataclass
 class AulaProfilePicture:
     """A profile's picture."""
@@ -97,10 +101,11 @@ class AulaLocation:
 
 @dataclass
 class AulaDailyOverview:
-    """A child's presence today."""
+    """Aula's present registration of the child; its times are those of the child's last registration and name no day."""
     id: int
     institution_profile: AulaInstitutionProfile
-    status: int
+    status: AulaPresenceStatus | AulaUnknown | None
+    """The child's status; None where Aula sends none."""
     check_in_time_expected: Optional[time|None] = None
     check_in_time: Optional[time|None] = None
     check_out_time_expected: Optional[time|None] = None

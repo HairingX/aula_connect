@@ -576,7 +576,7 @@ def test_a_client_names_what_it_does_not_know_once_the_latest_first_and_a_new_ap
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[tuple[Anomaly, ...], ...]:
         before = client.anomalies()
         aula.version = SimulatedAulaApi.VERSION + 1
-        aula.notifications = [{"notificationArea": "Homework", "notificationEventType": "New", "messageText": "Alma"}]
+        aula.notifications = [{"notificationId": "New:1:Badge", "notificationArea": "Homework", "notificationEventType": "New", "messageText": "Alma"}]
         login = await client.login()
         children = AulaProxyClient.flatten_children(login.profiles)
         await client.get_notifications(children)
@@ -585,13 +585,18 @@ def test_a_client_names_what_it_does_not_know_once_the_latest_first_and_a_new_ap
         return before, client.anomalies(), client.anomalies(since=middle)
 
     before, after, recent = _client_run(act)
+    area = ("notifications.getNotificationsForActiveProfile notificationArea", "Homework")
+    event_type = ("notifications.getNotificationsForActiveProfile notificationEventType", "New")
     assert before == ()
-    assert [(anomaly.kind, anomaly.detail) for anomaly in after] == [
-        (AnomalyKind.UNKNOWN_NOTIFICATION_AREA, "Homework"),
-        (AnomalyKind.API_VERSION_CHANGED, str(SimulatedAulaApi.VERSION + 1)),
+    assert sorted((anomaly.kind, anomaly.field or "", anomaly.value or "") for anomaly in after[:2]) == [
+        (AnomalyKind.UNKNOWN_VALUE, *area),
+        (AnomalyKind.UNKNOWN_VALUE, *event_type),
     ]
-    assert after[0].last_seen >= after[1].last_seen and after[0].last_seen.tzinfo is timezone.utc
-    assert [(anomaly.kind, anomaly.detail) for anomaly in recent] == [(AnomalyKind.UNKNOWN_NOTIFICATION_AREA, "Homework")]
+    assert [(anomaly.kind, anomaly.detail, anomaly.field) for anomaly in after[2:]] == [
+        (AnomalyKind.API_VERSION_CHANGED, str(SimulatedAulaApi.VERSION + 1), None),
+    ]
+    assert after[0].last_seen >= after[2].last_seen and after[0].last_seen.tzinfo is timezone.utc
+    assert sorted((anomaly.field or "", anomaly.value or "") for anomaly in recent) == [area, event_type]
     assert "Alma" not in repr(after)
 
 

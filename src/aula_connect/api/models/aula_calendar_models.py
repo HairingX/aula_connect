@@ -2,8 +2,23 @@
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Any, List, Optional
+
+from ..unknown import AulaUnknown
 from .aula_parser import local_day
+from .constants import AulaCalendarEventType
+
+
+class AulaLessonStatus(StrEnum):
+    """A lesson's status, as Aula names it; Aula's portal draws only a cancelled one as no lesson."""
+    NORMAL = "normal"
+    SUBSTITUTE = "substitute"
+    """Held by a substitute teacher."""
+    CANCELLED = "cancelled"
+    ABSENT = "absent"
+    TO_BE_DELETED = "to_be_deleted"
+    WILL_BE_UPDATED = "will_be_updated"
 
 @dataclass
 class AulaCalendarEventTimeSlotEntryIndex:
@@ -55,13 +70,11 @@ class AulaCalendarEventLesson:
     """Lesson metadata attached to a calendar event.
 
     lesson_id: Unique lesson identifier
-    lesson_status: Status of the lesson. Known values (no other states known):
-        - "normal": Regular lesson with the assigned teacher
-        - "substitute": Teacher is a substitute
+    lesson_status: Status of the lesson, one of Aula's six; None where Aula sends none
     participants: List of teachers/lecturers for this lesson
     """
     lesson_id: str
-    lesson_status: str
+    lesson_status: AulaLessonStatus | AulaUnknown | None
     participants: List[AulaCalendarEventLessonParticipant]
 
 @dataclass
@@ -96,11 +109,8 @@ class AulaCalendarEvent:
         - None: Not set / not applicable
     start_datetime: Event start time
     title: Event title/subject name
-    type: Event type. Known values:
-        - "lesson": Normal scheduled lesson (has lesson data with teachers)
-        - "event": Special events (theme days, trips, bike day etc.) — no lesson data
-        - "presence_holiday": Registered holiday/vacation
-        - See AulaCalendarEventType for all known values
+    type: Event type, such as a lesson (with lesson data), an event (a theme day, a trip, no
+        lesson data) or a registered vacation (`presence_holiday`)
     """
     all_day: bool
     belongs_to_profiles: List[int]
@@ -113,7 +123,7 @@ class AulaCalendarEvent:
     response_required: bool
     start_datetime: datetime
     title: str
-    type: str
+    type: AulaCalendarEventType | AulaUnknown
     lesson: Optional[AulaCalendarEventLesson|None] = None
     primary_resource: Optional[AulaCalendarEventResource|None] = None
     repeating: bool = False

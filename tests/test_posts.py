@@ -12,7 +12,7 @@ from aula_connect.api.models.aula_post_parser import AulaPostParser
 from aula_connect.api.responses.common_data import AulaStatusData
 from aula_connect.api.responses.get_all_posts_response import AulaGetPostByIdResponse, AulaPostData
 from aula_connect.api.responses.get_opening_hours_response import AulaGetClosedDaysResponse, AulaGetOpeningHoursResponse
-from aula_connect.api.module import AulaClosedDay, AulaOpeningDay, AulaPost, AulaPosts, AulaProxyClient
+from aula_connect.api.module import AulaClosedDay, AulaOpeningDay, AulaOpeningHoursType, AulaPost, AulaPosts, AulaProxyClient
 from aula_connect.testing import SimulatedAulaApi
 
 from test_capture import _client_run
@@ -65,8 +65,8 @@ def test_the_closed_days_and_the_hours_are_read_for_the_children_s_institutions(
     closed, hours, urls = _client_run(act)
     assert closed == [AulaClosedDay("S1", "Juleferie", date(2026, 12, 21), date(2027, 1, 1))]
     assert hours == [
-        AulaOpeningDay("S1", date(2026, 12, 18), "general_opening_hours", time(6, 30), time(17)),
-        AulaOpeningDay("S1", date(2026, 12, 21), "closed_day", None, None),
+        AulaOpeningDay("S1", date(2026, 12, 18), AulaOpeningHoursType.GENERAL_OPENING_HOURS, time(6, 30), time(17)),
+        AulaOpeningDay("S1", date(2026, 12, 21), AulaOpeningHoursType.CLOSED_DAY, None, None),
     ]
     assert [day.closed for day in hours] == [False, True]
     assert "institutionCodes%5B%5D=S1" in urls[0] or "institutionCodes[]=S1" in urls[0]

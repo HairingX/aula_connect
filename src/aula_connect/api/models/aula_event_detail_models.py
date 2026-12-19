@@ -2,10 +2,13 @@
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from enum import StrEnum
 from typing import List
 
+from ..unknown import AulaUnknown
 from .aula_calendar_models import AulaCalendarEventTimeSlotEntryIndex
 from .aula_parser import local_day
+from .constants import AulaCalendarEventType
 
 EVENT_ANSWERS = ("accepted", "declined")
 """The answers a guardian gives an invitation, as Aula's portal offers them: no "tentative"."""
@@ -14,12 +17,23 @@ PARTICIPANTS_MAX = 20
 """The most adults, and the most children, Aula's portal lets a guardian say come."""
 
 
+class AulaEventResponse(StrEnum):
+    """An invitation's answer, as Aula names it."""
+    WAITING = "waiting"
+    """Not answered."""
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    TENTATIVE = "tentative"
+    """Maybe, which Aula's portal offers only to an employee."""
+    BLOCKED = "blocked"
+    """A time the organiser blocked."""
+
+
 @dataclass
 class AulaEventInvitation:
     """One invitation to an event and its answer, by the institution profile invited, not by name."""
     institution_profile_id: int
-    response: str
-    """Aula's answer, such as "accepted" or "waiting"."""
+    response: AulaEventResponse | AulaUnknown
     answered_at: datetime | None
     role: str = ""
     """The role of the one invited, such as "guardian", "child" or "employee"."""
@@ -77,7 +91,7 @@ class AulaEventDetail:
     """
     id: int
     title: str
-    type: str
+    type: AulaCalendarEventType | AulaUnknown
     all_day: bool
     start_datetime: datetime
     end_datetime: datetime

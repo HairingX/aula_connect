@@ -7,6 +7,7 @@ from ..responses.get_message_threads_response import *
 from ..utils.list_utils import list_without_none
 
 from .aula_message_thread_models import AulaAttachmentKind, AulaMessage, AulaMessageAttachment, AulaMessagePreview, AulaMessageText, AulaMessageThread, AulaThreadRecipient, AulaThreadRegardingChild
+from .aula_open_enums import MESSAGE_TYPE
 from .aula_parser import AulaParser
 
 class AulaMessageThreadParser(AulaParser):
@@ -68,7 +69,7 @@ class AulaMessageThreadParser(AulaParser):
             can_reply_to_message = AulaMessageThreadParser._parse_nullable_bool(data.get("canReplyToMessage")),
             has_attachments = AulaMessageThreadParser._parse_nullable_bool(data.get("hasAttachments")),
             id = AulaMessageThreadParser._parse_str(data.get("id")),
-            message_type = AulaMessageThreadParser._parse_str(data.get("messageType")),
+            message_type = MESSAGE_TYPE.read(AulaMessageThreadParser._parse_str(data.get("messageType"))),
             send_datetime = AulaMessageThreadParser._parse_datetime(data.get("sendDateTime"), fix_timezone=False),
             sender = AulaMessageThreadParser.parse_message_contact(data.get("sender")),
             text = AulaMessageThreadParser.parse_message_text(data.get("text")),

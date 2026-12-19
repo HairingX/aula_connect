@@ -28,6 +28,18 @@ def local_day(at: datetime) -> date:
 
 _LOGGER = logging.getLogger(__name__)
 
+_LABEL = re.compile(r"(.*\S)\s*\(([^()]*\S[^()]*)\)")
+
+
+def parse_person_label(text: str) -> tuple[str, str | None]:
+    """The name and the text in parentheses at the end of a person's label, as Aula writes them:
+    "Mette Hansen (Mor)" is ("Mette Hansen", "Mor"); a label without one is its name alone, and
+    each part is stripped."""
+    found = _LABEL.fullmatch(text.strip())
+    if found is None:
+        return text.strip(), None
+    return found.group(1), found.group(2).strip()
+
 class AulaParser:
     """
     AulaParser provides methods to parse various general types of values, including strings, integers, booleans, dates, times, and datetimes.

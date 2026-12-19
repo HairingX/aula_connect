@@ -9,8 +9,8 @@ from ..responses.get_presence_templates_response import (
     AulaGetOverlappingPresenceTemplatesResponse,
     AulaGetPresenceTemplatesResponse,
 )
+from .aula_open_enums import PLAN_ACTIVITY_TYPE, PLAN_REPEAT_PATTERN
 from .aula_parser import AulaParser
-from .aula_presence_models import AulaPresenceActivityType
 from .aula_presence_plan_models import (
     AulaGoHomeWithChild,
     AulaPickupResponsibles,
@@ -18,7 +18,6 @@ from .aula_presence_plan_models import (
     AulaPresencePlan,
     AulaPresencePlanOverlap,
     AulaRelatedPerson,
-    AulaRepeatPattern,
     AulaSpareTimeActivity,
 )
 
@@ -38,16 +37,14 @@ class AulaPresencePlanParser(AulaParser):
 
     @staticmethod
     def parse_plan(child_id: int, data: AulaDayTemplateData) -> AulaPresencePlan:
-        """The child's plan for one day; a way home or a repeat Aula names otherwise is taken as none."""
+        """The child's plan for one day."""
         parse = AulaPresencePlanParser
-        activity = parse._parse_nullable_int_safe(data.get("activityType"))
-        pattern = parse._parse_str(data.get("repeatPattern"))
         spare = data.get("spareTimeActivity")
         return AulaPresencePlan(
             id=parse._parse_nullable_int(data.get("id")),
             child_id=child_id,
             day=parse._parse_date(data.get("byDate")),
-            activity_type=None if activity is None or activity not in set(AulaPresenceActivityType) else AulaPresenceActivityType(activity),
+            activity_type=PLAN_ACTIVITY_TYPE.read_nullable(data.get("activityType")),
             entry_time=parse._clock(data.get("entryTime")),
             exit_time=parse._clock(data.get("exitTime")),
             exit_with=data.get("exitWith") or None,
@@ -59,7 +56,7 @@ class AulaPresencePlanParser(AulaParser):
                 end_time=parse._clock(spare.get("endTime")),
                 comment=spare.get("comment") or None,
             ),
-            repeat_pattern=AulaRepeatPattern(pattern) if pattern in set(AulaRepeatPattern) else None,
+            repeat_pattern=PLAN_REPEAT_PATTERN.read_nullable(data.get("repeatPattern") or None),
             repeat_from=parse._day(data.get("repeatFromDate")),
             repeat_to=parse._day(data.get("repeatToDate")),
             on_vacation=parse._parse_bool(data.get("isOnVacation")),

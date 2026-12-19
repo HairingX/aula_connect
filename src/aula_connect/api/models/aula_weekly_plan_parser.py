@@ -7,6 +7,7 @@ from ..responses.get_weekly_plans_response import AulaGetWeeklyPlansDailyPlan, A
 from ..utils.list_utils import list_without_none
 
 from .aula_weekly_plan_models import AulaWeeklyPlan, AulaDailyPlan, AulaDailyPlanTask
+from .aula_open_enums import WEEKLY_PLAN_TASK_TYPE
 from .aula_parser import AulaParser
 
 class AulaWeeklyPlanParser(AulaParser):
@@ -17,7 +18,7 @@ class AulaWeeklyPlanParser(AulaParser):
         if not data: raise ValueError()
         result = AulaDailyPlanTask(
             id = AulaWeeklyPlanParser._parse_int(data.get("id")),
-            type = AulaWeeklyPlanParser._parse_str(data.get("type")),
+            type = WEEKLY_PLAN_TASK_TYPE.read(AulaWeeklyPlanParser._parse_str(data.get("type"))),
             author = AulaWeeklyPlanParser._parse_str(data.get("author")),
             group = AulaWeeklyPlanParser._parse_str(data.get("group")),
             pill = AulaWeeklyPlanParser._parse_str(data.get("pill")),
