@@ -767,6 +767,25 @@ def test_an_area_that_is_no_name_is_named_by_what_stands_in_for_it() -> None:
     assert _client_run(act) == ["<missing>", "<unrecognised>"]
 
 
+def test_an_area_the_unknown_value_keeps_as_aula_sent_it_is_only_an_unknown_value() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> list[tuple[AnomalyKind, str | int | float | bool | None]]:
+        aula.notifications = [
+            {"notificationId": "New:1:Badge", "notificationArea": "Calendar2", "notificationEventType": "New"},
+            {"notificationId": "New:2:Badge", "notificationArea": 7, "notificationEventType": "New"},
+        ]
+        login = await client.login()
+        await client.get_notifications(AulaProxyClient.flatten_children(login.profiles))
+        kinds = (AnomalyKind.UNKNOWN_VALUE, AnomalyKind.UNKNOWN_NOTIFICATION_AREA)
+        found = [
+            (anomaly.kind, anomaly.value)
+            for anomaly in client.anomalies()
+            if anomaly.kind in kinds and anomaly.field != "notifications.getNotificationsForActiveProfile notificationEventType"
+        ]
+        return sorted(found, key=str)
+
+    assert _client_run(act) == [(AnomalyKind.UNKNOWN_VALUE, "Calendar2"), (AnomalyKind.UNKNOWN_VALUE, 7)]
+
+
 def test_a_login_at_the_version_known_and_notifications_of_known_areas_name_nothing() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[Anomaly, ...]:
         aula.notifications = [{"notificationArea": "Messages", "notificationEventType": "NewMessagePrivateInbox"}]

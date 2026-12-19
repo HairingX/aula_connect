@@ -15,8 +15,9 @@ web app reads of every notification.
 
 - **Which model.** A notification is read into its event type's model where the type is known,
   whatever area Aula sends it from, as Aula's web app tells notifications apart by their type;
-  else into its area's model, where the area is known; else into `AulaNotification`. The names
-  Aula sent are kept as they are, known or not.
+  else into its area's model, where the area is known; else into `AulaNotification`. An area, an
+  event type or a type (`notificationType`) not known is kept as unknown (`AulaUnknown`), with the
+  key and the value Aula sent.
 - **Only what is known.** A model has the fields Aula was seen to send of its kind (`seen`, in the
   local diagnostics, `notification_shapes.json`) or its web app reads of it (`web`, in the scripts
   its page at https://www.aula.dk/portal/ loads), and no other. An event type has the model of an

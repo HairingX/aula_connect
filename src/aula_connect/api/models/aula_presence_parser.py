@@ -30,7 +30,7 @@ class AulaPresenceParser(AulaParser):
         settings = configuration.get("dashboardModuleSettings") or []
         guardian = next((setting for setting in settings if setting.get("presenceDashboardContext") == GUARDIAN_DASHBOARD), None)
         modules: dict[str, AulaPresencePermission | AulaUnknown] = {
-            AulaPresenceParser._parse_str(module.get("moduleType")): PRESENCE_PERMISSION.read(AulaPresenceParser._parse_str(module.get("permission")))
+            AulaPresenceParser._parse_str(module.get("moduleType")): PRESENCE_PERMISSION.read(module.get("permission"))
             for module in ((guardian or {}).get("presenceModules") or [])
         }
         parse = AulaPresenceParser._parse_bool

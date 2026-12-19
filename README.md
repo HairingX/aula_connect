@@ -281,12 +281,14 @@ contact list of children of every group of the children is read, its first page,
 until `responses` has given it, replaced as every answer is.
 
 Every value Aula sends for an enumeration - a child's presence status, a kind of opening hours, a
-lesson's status, an event's type, an invitation's answer, a way home, a plan's repeat, a weekly
-plan task's type, a message's type, a notification's area and event type, a permission of the
-presence module - is read as one of its members, or, where it names none, as `AulaUnknown`, with
-the method and the key Aula sent it under (`field`, such as `"presence.getDailyOverview status"`)
-and Aula's raw value: unknown is never None, which means only that Aula sent none. A value that
-is no number, truth value or name is kept as the name of its type, such as `"dict"`.
+lesson's status, an event's type, an invitation's answer and the guardian's answer to an event,
+a way home, a plan's repeat, a weekly plan task's type, a message's type, a notification's area,
+event type and type, a permission of the presence module - is read as one of its members, or,
+where it names none, as `AulaUnknown`, with the method and the key Aula sent it under (`field`,
+such as `"presence.getDailyOverview status"`) and Aula's raw value: unknown is never None, which
+means only that Aula sent none. A value that is no number, truth value or name is kept as the name
+of its type, such as `"dict"`; where Aula sends none of a value a field must have, it is unknown
+as `"NoneType"`, and noted as of a shape not known.
 `unknown_values(model)` lists the unknown values in a parsed answer, and
 `known_value(field, value)` tells whether a value is one of the members of a field's
 enumeration. A daily overview (`get_daily_overviews`) is Aula's present registration of the child:

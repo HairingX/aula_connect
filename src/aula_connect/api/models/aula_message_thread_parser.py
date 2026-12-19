@@ -69,7 +69,7 @@ class AulaMessageThreadParser(AulaParser):
             can_reply_to_message = AulaMessageThreadParser._parse_nullable_bool(data.get("canReplyToMessage")),
             has_attachments = AulaMessageThreadParser._parse_nullable_bool(data.get("hasAttachments")),
             id = AulaMessageThreadParser._parse_str(data.get("id")),
-            message_type = MESSAGE_TYPE.read(AulaMessageThreadParser._parse_str(data.get("messageType"))),
+            message_type = MESSAGE_TYPE.read(data.get("messageType")),
             send_datetime = AulaMessageThreadParser._parse_datetime(data.get("sendDateTime"), fix_timezone=False),
             sender = AulaMessageThreadParser.parse_message_contact(data.get("sender")),
             text = AulaMessageThreadParser.parse_message_text(data.get("text")),

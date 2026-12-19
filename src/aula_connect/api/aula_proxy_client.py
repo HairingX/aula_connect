@@ -24,10 +24,10 @@ from .models.constants import AulaWidgetId
 from .models.aula_message_thread_models import AulaMessageType
 from .models.aula_notification_models import MODULE_AREAS, NotificationModule, NotificationType, opened_album, shown_media
 from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedError
-from .models.aula_event_detail_models import AulaEventResponse
+from .models.aula_calendar_models import AulaEventResponse
 from .models.aula_parser import now
 from .models.aula_presence_models import sick_route_of
-from .unknown import unknown_values
+from .unknown import NONE_SENT, raw_value, unknown_values
 from .models.module import (
     AulaNotification,
     AulaGroup,
@@ -104,8 +104,6 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-_AREA_NAME = re.compile(r"[A-Za-z_]{1,40}")
-
 REQUEST_MAX_ATTEMPTS = 3
 """How many times a request is sent before a network or server error is given up on."""
 REQUEST_TIMEOUT = 30
@@ -165,11 +163,12 @@ def _clock(value: time) -> str:
     return value.strftime("%H:%M")
 
 
-def _area_name(area: object) -> str:
-    """The name of a notification area, or what stands in for one Aula sent that is no name."""
+def _area_name(area: object) -> str | None:
+    """What stands in for a notification area Aula sent none of, or one an unknown value does not
+    keep as Aula sent it; None for any other area."""
     if area is None:
         return "<missing>"
-    return area if isinstance(area, str) and _AREA_NAME.fullmatch(area) else "<unrecognised>"
+    return "<unrecognised>" if raw_value(area) != area else None
 
 
 def _describe_token(token: 'AulaToken | None') -> str:
@@ -283,7 +282,8 @@ class AulaProxyClient:
         self._session.set_access_token(access_token)
         self.recorder = Recorder()
         """The newest answers Aula gave this client."""
-        self._anomalies: dict[tuple[AnomalyKind, str, str | None, str | int | float | bool | None], datetime] = {}
+        # Keyed by the value's type too, as 25 and 25.0, or 1 and True, are equal keys yet two values.
+        self._anomalies: dict[tuple[AnomalyKind, str, str | None, str, str | int | float | bool | None], datetime] = {}
         self._session.on_answer = self._check_shape
         self._session.recorder = self.recorder
         self.meebook_api = MEEBOOK_API
@@ -297,7 +297,7 @@ class AulaProxyClient:
         self._notifications: List[AulaNotification] = []
 
     def _note(self, kind: AnomalyKind, detail: str, field: str | None = None, value: str | int | float | bool | None = None) -> None:
-        self._anomalies[(kind, detail, field, value)] = datetime.now(timezone.utc)
+        self._anomalies[(kind, detail, field, type(value).__name__, value)] = datetime.now(timezone.utc)
 
     def _check_shape(self, method: str, url: str, response: HttpResponse) -> None:
         if response.status_code != HTTPStatus.OK:
@@ -327,7 +327,7 @@ class AulaProxyClient:
             raise ValueError("since must have a time zone")
         found = [
             Anomaly(kind, detail, seen, field, value)
-            for (kind, detail, field, value), seen in self._anomalies.items()
+            for (kind, detail, field, _, value), seen in self._anomalies.items()
             if since is None or seen >= since
         ]
         return tuple(sorted(found, key=lambda anomaly: anomaly.last_seen, reverse=True))
@@ -619,8 +619,9 @@ class AulaProxyClient:
         return response.json()
 
     def _parse[T, D](self, what: str, parser: Callable[[D], T], data: D) -> T:
-        """`data` parsed, each unknown value it holds noted; the failure logged without the data,
-        and noted, where it cannot be parsed.
+        """`data` parsed, each unknown value it holds noted, and each enumeration Aula sent none of
+        where one is wanted noted as of a shape not known; the failure logged without the data, and
+        noted, where it cannot be parsed.
 
         Raises:
             ParseError: `data` could not be parsed; its text holds none of the data.
@@ -632,6 +633,9 @@ class AulaProxyClient:
             self._note(AnomalyKind.UNREADABLE_RESPONSE, what)
             raise ParseError(f"Aula's answer of {what} could not be read ({type(e).__name__})") from None
         for found in unknown_values(parsed):
+            if found.value == NONE_SENT:
+                self._note(AnomalyKind.UNKNOWN_SHAPE, f"{found.field} (null)")
+                continue
             _LOGGER.debug("Aula sent a value not known in %s: %s", found.field, found.value)
             self._note(AnomalyKind.UNKNOWN_VALUE, found.field, found.field, found.value)
         return parsed
@@ -869,7 +873,7 @@ class AulaProxyClient:
         await self._write("calendar.removeBlockingOrResponseToTimeSlot", body)
 
     async def get_daily_overviews(self, profiles: List[AulaProfile]) -> List[AulaDailyOverview]:
-        """Today's presence of the profiles' children."""
+        """Aula's present registration of each of the profiles' children."""
         if len(profiles) == 0: return []
         children = self.flatten_children(profiles)
         child_ids_as_str_list = list(set(str(child.id) for child in children))
@@ -958,7 +962,7 @@ class AulaProxyClient:
         self._notifications = list(notifications)
         for item in cast(list[dict[str, Any]], data.get("data") or []):
             name = _area_name(item.get("notificationArea"))
-            if name in ("<missing>", "<unrecognised>"):
+            if name is not None:
                 self._note(AnomalyKind.UNKNOWN_NOTIFICATION_AREA, name)
         _LOGGER.debug("Fetched notifications: %s", len(notifications))
         return notifications
@@ -1204,7 +1208,7 @@ class AulaProxyClient:
         await self._update_sick_status(child, AulaPresenceStatus.NOT_PRESENT)
 
     async def get_child_overview(self, child: AulaChildProfile) -> AulaDailyOverview | None:
-        """Today's presence of the child; None where Aula tells none."""
+        """Aula's present registration of the child; None where Aula tells none."""
         api_method = "presence.getDailyOverview"
         url = f"{self._apiurl}?method={api_method}{self._child_ids([child])}"
         data = await self._read(api_method, "daily overviews", lambda: self._session.get(url))

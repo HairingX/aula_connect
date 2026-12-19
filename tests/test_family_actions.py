@@ -195,11 +195,16 @@ def test_a_child_with_no_route_known_cannot_be_reported_sick(widget: dict[str, o
 
 
 @pytest.mark.parametrize(
-    ("modules", "widget"),
-    [({"report_sick": "editable"}, TABULEX), ({"report_sick": "readable"}, TABULEX), ({"report_sick": "approvable"}, {}), ({}, {})],
+    ("modules", "widget", "expected"),
+    [
+        ({"report_sick": "editable"}, TABULEX, AulaSickReportRoute.AULA),
+        ({"report_sick": "readable"}, TABULEX, AulaSickReportRoute.TABULEX),
+        ({"report_sick": "approvable"}, TABULEX, AulaSickReportRoute.TABULEX),
+        ({}, {}, AulaSickReportRoute.NONE),
+    ],
     ids=["aula", "tabulex", "an unknown permission", "none"],
 )
-def test_sick_route_of_is_the_route_get_sick_report_route_gives(modules: dict[str, str], widget: dict[str, object]) -> None:
+def test_sick_route_of_is_the_route_get_sick_report_route_gives(modules: dict[str, str], widget: dict[str, object], expected: AulaSickReportRoute) -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
         aula.presence_modules = modules
         aula.widgets.append("0101")
@@ -210,7 +215,19 @@ def test_sick_route_of_is_the_route_get_sick_report_route_gives(modules: dict[st
         return sick_route_of(configurations, child, client.api.has_tabulex()), await client.get_sick_report_route(child)
 
     (pure, read), _, _ = _run(arrange, act)
-    assert pure is read
+    assert pure is read is expected
+
+
+@pytest.mark.parametrize("status", [{}, {"status": 25}], ids=["none", "an unknown status"])
+def test_a_sick_check_cannot_tell_a_child_sick_or_well_by_a_status_aula_does_not_tell(status: dict[str, object]) -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.daily_overviews = [{"id": 1, "institutionProfile": {"id": 11, "institutionCode": "S1", "institutionName": "School"}, **status}]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.check_sick_report(child)
+
+    check, _, _ = _run(arrange, act)
+    assert (check.route, check.sick_today) == (AulaSickReportRoute.AULA, None)
 
 
 def test_only_the_guardian_dashboard_counts_and_a_permission_aula_names_otherwise_is_unknown() -> None:

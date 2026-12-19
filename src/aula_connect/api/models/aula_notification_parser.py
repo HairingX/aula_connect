@@ -17,12 +17,16 @@ from .aula_notification_models import (
     AulaPresenceNotification,
     notification_model,
 )
-from .aula_open_enums import NOTIFICATION_AREA, NOTIFICATION_EVENT_TYPE, OpenEnum
+from .aula_open_enums import NOTIFICATION_AREA, NOTIFICATION_EVENT_TYPE, NOTIFICATION_TYPE, OpenEnum
 from .aula_parser import AulaParser
 
 _LOGGER = logging.getLogger(__name__)
 
-_ENUMS: Mapping[str, OpenEnum[Any]] = {"notificationArea": NOTIFICATION_AREA, "notificationEventType": NOTIFICATION_EVENT_TYPE}
+_ENUMS: Mapping[str, OpenEnum[Any]] = {
+    "notificationArea": NOTIFICATION_AREA,
+    "notificationEventType": NOTIFICATION_EVENT_TYPE,
+    "notificationType": NOTIFICATION_TYPE,
+}
 """The enumeration each key of a notification read as one is read from."""
 
 

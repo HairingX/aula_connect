@@ -185,7 +185,7 @@ def twin_key(notification_id: str) -> str:
 class AulaNotification:
     """What every notification has; all that is read of one of an event type and an area not known.
 
-    The area and the event type are unknown where Aula names one not known; the type is the name Aula sent.
+    The area, the event type and the type are unknown where Aula names one not known.
     """
 
     NOTIFICATION_AREA: ClassVar[NotificationArea | None] = None
@@ -196,7 +196,7 @@ class AulaNotification:
     notification_id: str = field(metadata={"aula": "notificationId", "read": "id"})
     notification_area: NotificationArea | AulaUnknown | None = _enum("notificationArea")
     notification_event_type: NotificationEventType | AulaUnknown | None = _enum("notificationEventType")
-    notification_type: str | None = _str("notificationType")
+    notification_type: NotificationType | AulaUnknown | None = _enum("notificationType")
     expires: datetime | None = _time("expires")
     triggered: datetime | None = _time("triggered")
     institution_code: str | None = _str("institutionCode")

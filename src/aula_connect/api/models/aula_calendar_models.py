@@ -10,6 +10,17 @@ from .aula_parser import local_day
 from .constants import AulaCalendarEventType
 
 
+class AulaEventResponse(StrEnum):
+    """An invitation's answer, as Aula names it."""
+    WAITING = "waiting"
+    """Not answered."""
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    TENTATIVE = "tentative"
+    """Maybe, which Aula's portal offers only to an employee."""
+    BLOCKED = "blocked"
+
+
 class AulaLessonStatus(StrEnum):
     """A lesson's status, as Aula names it; Aula's portal draws only a cancelled one as no lesson."""
     NORMAL = "normal"
@@ -102,11 +113,8 @@ class AulaCalendarEvent:
     repeating: Whether the event repeats, as Aula's portal tells it: by Aula's `repeating` being
         non-null. Each event listed is one occurrence, which starts on its own day.
     response_required: Whether a response is required from the guardian
-    response_status: Guardian's response to an event invitation. Observed on type="event", but should be used if set on any type. Known values:
-        - "accepted": Invitation accepted
-        - "waiting": Awaiting response
-        - "declined": Invitation declined (assumed, not yet confirmed)
-        - None: Not set / not applicable
+    response_status: The guardian's answer to the event's invitation, one of Aula's answers to an
+        invitation (`AulaEventResponse`); None where Aula sends none
     start_datetime: Event start time
     title: Event title/subject name
     type: Event type, such as a lesson (with lesson data), an event (a theme day, a trip, no
@@ -128,7 +136,7 @@ class AulaCalendarEvent:
     primary_resource: Optional[AulaCalendarEventResource|None] = None
     repeating: bool = False
     response_deadline: Optional[datetime|None] = None
-    response_status: Optional[str|None] = None
+    response_status: AulaEventResponse | AulaUnknown | None = None
     time_slot: Optional[AulaCalendarEventTimeSlot|None] = None
 
     @property

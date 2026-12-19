@@ -69,7 +69,6 @@ class AulaOpeningHoursType(StrEnum):
     SPECIFIC_OPENING_HOURS = "specific_opening_hours"
     """Hours of the day alone, which Aula's portal calls changed opening hours."""
     DEFAULT_OPENING_HOURS = "default_opening_hours"
-    """Aula's placeholder for a day with no hours set."""
     CLOSED_DAY = "closed_day"
     """A day the institution is closed."""
 

@@ -18,7 +18,7 @@ class AulaWeeklyPlanParser(AulaParser):
         if not data: raise ValueError()
         result = AulaDailyPlanTask(
             id = AulaWeeklyPlanParser._parse_int(data.get("id")),
-            type = WEEKLY_PLAN_TASK_TYPE.read(AulaWeeklyPlanParser._parse_str(data.get("type"))),
+            type = WEEKLY_PLAN_TASK_TYPE.read(data.get("type")),
             author = AulaWeeklyPlanParser._parse_str(data.get("author")),
             group = AulaWeeklyPlanParser._parse_str(data.get("group")),
             pill = AulaWeeklyPlanParser._parse_str(data.get("pill")),

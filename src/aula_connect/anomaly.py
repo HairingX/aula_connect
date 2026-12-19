@@ -17,8 +17,8 @@ class AnomalyKind(StrEnum):
 
     UNKNOWN_NOTIFICATION_AREA = "unknown_notification_area"
     """A notification whose area is missing or no name; the detail is "<missing>" where Aula sent
-    none, or "<unrecognised>" where it sent something that is no name. An area of a name not known
-    is an UNKNOWN_VALUE."""
+    none, or "<unrecognised>" where it sent something an unknown value keeps only by the name of its
+    type. Any other area not known, such as "Calendar2" or 7, is an UNKNOWN_VALUE alone."""
     UNREADABLE_RESPONSE = "unreadable_response"
     """An answer that could not be read; the detail is what was read, in words, such as
     "notifications" or "weekly plans"."""
@@ -26,7 +26,9 @@ class AnomalyKind(StrEnum):
     """Aula's API at a version the client was not made for; the detail is that version."""
     UNKNOWN_SHAPE = "unknown_shape"
     """An answer in a shape other than the one known; the detail is the request, a place in the
-    answer and its type, such as "GET calendar.getEventById: data.newField (str)"."""
+    answer and its type, such as "GET calendar.getEventById: data.newField (str)"; or, for an
+    enumeration Aula sent none of where one is wanted, the method and the key, such as
+    "calendar.getEventById type (null)"."""
     UNKNOWN_VALUE = "unknown_value"
     """A value of an enumeration that names none of its members; the detail and the field are the
     method and the key Aula sent it under, such as "presence.getDailyOverview status", and the

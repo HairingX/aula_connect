@@ -9,12 +9,16 @@ from typing import cast
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{0,64}")
 
+NONE_SENT = type(None).__name__
+"""The value of an unknown value where Aula sent none, or null, under a key that must have one."""
+
 
 @dataclass(frozen=True)
 class AulaUnknown:
     """A value Aula sent where an enumeration is read, that none of its members has.
 
-    It is never None: a value Aula leaves out, or sends as null, is none, not unknown.
+    It is never None. A value Aula leaves out, or sends as null, is None where a field may be none,
+    and unknown with the value `NONE_SENT` where it may not.
     """
 
     field: str

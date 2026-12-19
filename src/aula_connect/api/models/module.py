@@ -2,8 +2,7 @@
 
 from .constants import AulaCalendarEventType, AulaWeeklyPlanTaskType
 from ..unknown import AulaUnknown, unknown_values
-from .aula_calendar_models import AulaLessonStatus
-from .aula_event_detail_models import AulaEventResponse
+from .aula_calendar_models import AulaEventResponse, AulaLessonStatus
 from .aula_message_thread_models import AulaMessageType
 from .aula_open_enums import OPEN_ENUMS, OpenEnum, known_value
 from .aula_parser import parse_person_label

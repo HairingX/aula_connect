@@ -92,7 +92,7 @@ def test_every_field_aula_leaves_out_is_none_never_a_value_standing_in_for_it(ev
     assert {name: getattr(parsed, name) for name in left_out} == dict.fromkeys(left_out)
 
 
-def test_a_field_aula_sends_of_another_kind_is_none_but_an_area_which_is_unknown() -> None:
+def test_a_field_aula_sends_of_another_kind_is_none_but_an_enumeration_which_is_unknown() -> None:
     data = {
         "notificationId": "x",
         "notificationArea": ["Calendar"],
@@ -107,7 +107,12 @@ def test_a_field_aula_sends_of_another_kind_is_none_but_an_area_which_is_unknown
         "dayInMonth": True,
     }
     parsed = AulaNotificationParser.parse_as(AulaInvitedToRepeatingEventNotification, data)
-    assert (parsed.notification_area, parsed.notification_type, parsed.event_id, parsed.title) == (AulaUnknown("notifications.getNotificationsForActiveProfile notificationArea", "list"), None, None, None)
+    assert (parsed.notification_area, parsed.notification_type, parsed.event_id, parsed.title) == (
+        AulaUnknown("notifications.getNotificationsForActiveProfile notificationArea", "list"),
+        AulaUnknown("notifications.getNotificationsForActiveProfile notificationType", True),
+        None,
+        None,
+    )
     assert (parsed.is_all_day_event, parsed.start_datetime, parsed.end_datetime) == (None, None, None)
     media = AulaNotificationParser.parse_as(AulaGalleryNotification, {"notificationId": "x", "mediaIds": [1, "2", None, True]})
     assert media.media_ids == [1]

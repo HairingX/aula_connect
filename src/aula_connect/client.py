@@ -514,7 +514,7 @@ class AulaClient:
     async def get_daily_overviews(
         self, profiles: List[AulaProfile]
     ) -> List[AulaDailyOverview]:
-        """Today's presence of the profiles' children."""
+        """Aula's present registration of each of the profiles' children."""
         await self._ensure_valid_token()
         return await self._proxy.get_daily_overviews(profiles)
 
@@ -660,7 +660,8 @@ class AulaClient:
             return AulaSickReportCheck(route, found is not None, None if day is None else day.sick, request, same)
         if route is AulaSickReportRoute.AULA:
             overview = await self._proxy.get_child_overview(child)
-            sick = None if overview is None else overview.status == AulaPresenceStatus.SICK
+            status = None if overview is None else overview.status
+            sick = status is AulaPresenceStatus.SICK if isinstance(status, AulaPresenceStatus) else None
             return AulaSickReportCheck(route, True, sick, "POST presence.updateStatusByInstitutionProfileIds", True)
         return AulaSickReportCheck(route, False, None, None)
 

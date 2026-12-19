@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import ast
 import asyncio
+from collections.abc import Callable
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any, cast
@@ -18,8 +20,9 @@ from aula_connect.api.aula_proxy_client import AulaProxyClient
 from aula_connect.api.models.aula_calendar_parser import AulaCalendarParser
 from aula_connect.api.models.aula_event_detail_parser import AulaEventDetailParser
 from aula_connect.api.models.aula_message_thread_parser import AulaMessageThreadParser
+from aula_connect.api.models import aula_notification_parser, aula_open_enums
 from aula_connect.api.models.aula_notification_parser import AulaNotificationParser
-from aula_connect.api.models.aula_open_enums import OPEN_ENUMS
+from aula_connect.api.models.aula_open_enums import OPEN_ENUMS, OpenEnum
 from aula_connect.api.models.aula_post_parser import AulaPostParser
 from aula_connect.api.models.aula_presence_parser import AulaPresenceParser
 from aula_connect.api.models.aula_presence_plan_parser import AulaPresencePlanParser
@@ -39,6 +42,7 @@ from aula_connect.api.models.module import (
     AulaWeeklyPlanTaskType,
     NotificationArea,
     NotificationEventType,
+    NotificationType,
     parse_person_label,
 )
 from aula_connect.testing import SimulatedAulaApi
@@ -97,7 +101,7 @@ def test_opening_day_kind_names_aulas_four_types_and_keeps_an_unknown_one() -> N
     unknown = _opening_day("holiday_hours")
     assert unknown.kind == AulaUnknown("presence.getOpeningHoursByInstitutionCodes type", "holiday_hours")
     assert not unknown.closed
-    assert _opening_day(None).kind == AulaUnknown("presence.getOpeningHoursByInstitutionCodes type", "")
+    assert _opening_day(None).kind == AulaUnknown("presence.getOpeningHoursByInstitutionCodes type", "NoneType")
 
 
 def _lesson(**fields: object) -> Any:
@@ -137,6 +141,17 @@ def test_calendar_event_type_keeps_an_unknown_value() -> None:
     assert event("lesson").type is AulaCalendarEventType.LESSON
     assert event("other").type is AulaCalendarEventType.OTHER
     assert event("concert").type == AulaUnknown("calendar.getEventsByProfileIdsAndResourceIds type", "concert")
+
+
+def test_calendar_event_response_status_keeps_an_unknown_value_apart_from_none() -> None:
+    def event(**fields: object) -> Any:
+        return AulaCalendarParser.parse_calendar_event(cast(Any, {"id": 1, "type": "event", **fields}))
+
+    names = ["waiting", "accepted", "declined", "tentative", "blocked"]
+    assert [event(responseStatus=name).response_status for name in names] == list(AulaEventResponse)
+    assert event(responseStatus="maybe").response_status == AulaUnknown("calendar.getEventsByProfileIdsAndResourceIds responseStatus", "maybe")
+    assert event(responseStatus=None).response_status is None
+    assert event().response_status is None
 
 
 def test_event_detail_type_keeps_an_unknown_value() -> None:
@@ -190,6 +205,14 @@ def test_notification_event_type_keeps_an_unknown_value_apart_from_none() -> Non
     assert _notification(notificationArea="Calendar").event_type is None
 
 
+def test_notification_type_keeps_an_unknown_value_apart_from_none() -> None:
+    assert _notification(notificationType="Badge").notification_type is NotificationType.BADGE
+    assert _notification(notificationType="Banner").notification_type == AulaUnknown(
+        "notifications.getNotificationsForActiveProfile notificationType", "Banner"
+    )
+    assert _notification().notification_type is None
+
+
 def test_notification_area_keeps_an_unknown_value_and_the_base_model() -> None:
     unknown = _notification(notificationArea="Homework", notificationEventType="New")
     assert type(unknown) is AulaNotification
@@ -223,6 +246,93 @@ def test_an_anomaly_value_of_a_dict_is_its_type_name() -> None:
     assert overview.status == AulaUnknown("presence.getDailyOverview status", "dict")
     assert [(anomaly.field, anomaly.value) for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_VALUE] == [
         ("presence.getDailyOverview status", "dict")
+    ]
+
+
+def _calendar_event(data: dict[str, object]) -> Any:
+    event = AulaCalendarParser.parse_calendar_event(cast(Any, data))
+    assert event is not None
+    return event
+
+
+def _invitation_response(value: object) -> Any:
+    invitee = {"instProfile": {"id": 5, "role": "guardian"}, "responseType": value}
+    return AulaEventDetailParser.parse_event(cast(Any, {"id": 1, "type": "event", "invitees": [invitee]})).invitations[0].response
+
+
+def _permission(value: object) -> Any:
+    modules = [{"moduleType": "report_sick", "permission": value}]
+    settings = {"dashboardModuleSettings": [{"presenceDashboardContext": "guardian_dashboard", "presenceModules": modules}]}
+    return AulaPresenceParser.parse_configuration(cast(Any, {"uniStudentId": 11, "presenceConfiguration": settings})).modules["report_sick"]
+
+
+def _calendar_type(value: object) -> object:
+    return _calendar_event({"id": 1, "type": value}).type
+
+
+def _calendar_response(value: object) -> object:
+    return _calendar_event({"id": 1, "type": "event", "responseStatus": value}).response_status
+
+
+def _event_type(value: object) -> object:
+    return AulaEventDetailParser.parse_event(cast(Any, {"id": 1, "type": value})).type
+
+
+def _opening_day_kind(value: object) -> object:
+    return _opening_day(value).kind
+
+
+def _task_type(value: object) -> object:
+    return AulaWeeklyPlanParser.parse_daily_plan_task(cast(Any, {"id": 1, "type": value})).type
+
+
+def _message_type(value: object) -> object:
+    sender = {"answerDirectlyName": "Teacher", "fullName": "Teacher Example", "metadata": "School"}
+    message = AulaMessageThreadParser.parse_message(cast(Any, {"id": "m1", "messageType": value, "sender": sender}))
+    assert message is not None
+    return message.message_type
+
+
+def _notification_type(value: object) -> object:
+    return _notification(notificationType=value).notification_type
+
+
+READERS: dict[str, Callable[[object], object]] = {
+    "calendar.getEventsByProfileIdsAndResourceIds type": _calendar_type,
+    "calendar.getEventsByProfileIdsAndResourceIds responseStatus": _calendar_response,
+    "calendar.getEventById type": _event_type,
+    "calendar.getEventById responseType": _invitation_response,
+    "presence.getOpeningHoursByInstitutionCodes type": _opening_day_kind,
+    "/aulaapi/relatedweekplan/all type": _task_type,
+    "messaging.getMessagesForThread messageType": _message_type,
+    "presence.getPresenceConfigurationByChildIds permission": _permission,
+    "notifications.getNotificationsForActiveProfile notificationType": _notification_type,
+}
+"""A reader of one field of each parser, from the value Aula sends under its key."""
+
+
+@pytest.mark.parametrize("field", sorted(READERS))
+@pytest.mark.parametrize(("value", "kept"), [({"code": 3}, "dict"), ([1], "list"), (5, 5), (True, True)], ids=["dict", "list", "number", "truth value"])
+def test_a_value_of_another_type_reaches_the_table_as_aula_sent_it(field: str, value: object, kept: object) -> None:
+    found = READERS[field](value)
+    assert isinstance(found, AulaUnknown)
+    assert found == AulaUnknown(field, cast(Any, kept))
+    assert type(found.value) is type(kept)
+
+
+def test_an_enumeration_aula_sends_none_of_where_one_is_wanted_is_noted_as_a_shape_not_a_value() -> None:
+    async def run() -> tuple[list[Any], AulaProxyClient]:
+        async with SimulatedAulaApi() as aula, aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as session:
+            aula.events = [{"id": 7, "title": "Event"}]
+            client = aula.point(AulaProxyClient(session, aula.access_token))
+            login = await client.login()
+            start, end = datetime(2026, 12, 28, tzinfo=timezone.utc), datetime(2027, 1, 4, tzinfo=timezone.utc)
+            return list(await client.get_calendar_events(login.profiles[0].institution_profiles, start, end)), client
+
+    [event], client = asyncio.run(run())
+    assert event.type == AulaUnknown("calendar.getEventsByProfileIdsAndResourceIds type", "NoneType")
+    assert [(anomaly.kind, anomaly.detail) for anomaly in client.anomalies()] == [
+        (AnomalyKind.UNKNOWN_SHAPE, "calendar.getEventsByProfileIdsAndResourceIds type (null)")
     ]
 
 
@@ -313,12 +423,21 @@ def test_known_value_follows_the_walks_table() -> None:
             assert kind.read(value) == AulaUnknown(field, "NoneType" if value is None else value)
     with pytest.raises(KeyError):
         known_value("presence.getDailyOverview colour", 1)
+    declared = [cast(OpenEnum[Any], value) for value in vars(aula_open_enums).values() if isinstance(value, OpenEnum)]
+    read = list(cast(dict[str, OpenEnum[Any]], getattr(aula_notification_parser, "_ENUMS")).values())
+    assert [kind for kind in [*declared, *read] if kind not in OPEN_ENUMS.values()] == []
 
 
 def test_two_unknown_values_of_one_field_are_two_anomalies() -> None:
     _, client = _overviews(_overview(status=25), {**_overview(status=26), "id": 2, "institutionProfile": {**CHILD, "id": 12}}, _overview(status=25))
     found = sorted((anomaly.field, anomaly.value) for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_VALUE)
     assert found == [("presence.getDailyOverview status", 25), ("presence.getDailyOverview status", 26)]
+
+
+def test_equal_numbers_of_two_types_are_two_anomalies() -> None:
+    _, client = _overviews(_overview(status=25), {**_overview(status=25.0), "id": 2, "institutionProfile": {**CHILD, "id": 12}})
+    found = [anomaly.value for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_VALUE]
+    assert sorted(type(value).__name__ for value in found) == ["float", "int"]
 
 
 @pytest.mark.parametrize(

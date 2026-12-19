@@ -12,10 +12,9 @@ from enum import Enum
 from typing import Any
 
 from ..unknown import AulaUnknown, raw_value
-from .aula_calendar_models import AulaLessonStatus
-from .aula_event_detail_models import AulaEventResponse
+from .aula_calendar_models import AulaEventResponse, AulaLessonStatus
 from .aula_message_thread_models import AulaMessageType
-from .aula_notification_models import NotificationArea, NotificationEventType
+from .aula_notification_models import NotificationArea, NotificationEventType, NotificationType
 from .aula_post_models import AulaOpeningHoursType
 from .aula_presence_models import AulaPresenceActivityType, AulaPresencePermission, AulaPresenceStatus
 from .aula_presence_plan_models import AulaRepeatPattern
@@ -47,6 +46,7 @@ class OpenEnum[E: Enum]:
 DAILY_OVERVIEW_STATUS = OpenEnum("presence.getDailyOverview status", AulaPresenceStatus)
 OPENING_HOURS_TYPE = OpenEnum("presence.getOpeningHoursByInstitutionCodes type", AulaOpeningHoursType)
 CALENDAR_EVENT_TYPE = OpenEnum("calendar.getEventsByProfileIdsAndResourceIds type", AulaCalendarEventType)
+EVENT_RESPONSE_STATUS = OpenEnum("calendar.getEventsByProfileIdsAndResourceIds responseStatus", AulaEventResponse)
 LESSON_STATUS = OpenEnum("calendar.getEventsByProfileIdsAndResourceIds lessonStatus", AulaLessonStatus)
 EVENT_TYPE = OpenEnum("calendar.getEventById type", AulaCalendarEventType)
 EVENT_RESPONSE = OpenEnum("calendar.getEventById responseType", AulaEventResponse)
@@ -57,6 +57,7 @@ WEEKLY_PLAN_TASK_TYPE = OpenEnum("/aulaapi/relatedweekplan/all type", AulaWeekly
 MESSAGE_TYPE = OpenEnum("messaging.getMessagesForThread messageType", AulaMessageType)
 NOTIFICATION_AREA = OpenEnum("notifications.getNotificationsForActiveProfile notificationArea", NotificationArea)
 NOTIFICATION_EVENT_TYPE = OpenEnum("notifications.getNotificationsForActiveProfile notificationEventType", NotificationEventType)
+NOTIFICATION_TYPE = OpenEnum("notifications.getNotificationsForActiveProfile notificationType", NotificationType)
 
 OPEN_ENUMS: Mapping[str, OpenEnum[Any]] = {
     kind.field: kind
@@ -64,6 +65,7 @@ OPEN_ENUMS: Mapping[str, OpenEnum[Any]] = {
         DAILY_OVERVIEW_STATUS,
         OPENING_HOURS_TYPE,
         CALENDAR_EVENT_TYPE,
+        EVENT_RESPONSE_STATUS,
         LESSON_STATUS,
         EVENT_TYPE,
         EVENT_RESPONSE,
@@ -74,6 +76,7 @@ OPEN_ENUMS: Mapping[str, OpenEnum[Any]] = {
         MESSAGE_TYPE,
         NOTIFICATION_AREA,
         NOTIFICATION_EVENT_TYPE,
+        NOTIFICATION_TYPE,
     )
 }
 """Every enumeration read from Aula, by its field; each unknown value a parsed answer holds is of one of them."""

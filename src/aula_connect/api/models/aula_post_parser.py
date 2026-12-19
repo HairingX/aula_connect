@@ -96,7 +96,7 @@ class AulaPostParser(AulaParser):
             AulaOpeningDay(
                 institution_code=parse._parse_str(institution.get("institutionCode")),
                 day=parse._parse_date(day.get("date")),
-                kind=OPENING_HOURS_TYPE.read(parse._parse_str(day.get("type"))),
+                kind=OPENING_HOURS_TYPE.read(day.get("type")),
                 open_time=parse._parse_nullable_time(day.get("openTime") or None, fix_timezone=False),
                 close_time=parse._parse_nullable_time(day.get("closeTime") or None, fix_timezone=False),
             )
