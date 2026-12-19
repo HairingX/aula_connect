@@ -5,6 +5,7 @@ from typing import List
 from ..responses.get_events_by_profile_ids_and_resource_ids import *
 from ..utils.list_utils import list_without_none
 from .aula_calendar_models import AulaCalendarEvent, AulaCalendarEventLesson, AulaCalendarEventLessonParticipant, AulaCalendarEventResource, AulaCalendarEventTimeSlot, AulaCalendarEventTimeSlotEntry, AulaCalendarEventTimeSlotEntryAnswer, AulaCalendarEventTimeSlotEntryIndex
+from .aula_open_enums import CALENDAR_EVENT_TYPE, EVENT_RESPONSE_STATUS, LESSON_STATUS
 from .aula_parser import AulaParser
 
 class AulaCalendarParser(AulaParser):
@@ -26,12 +27,12 @@ class AulaCalendarParser(AulaParser):
             response_required = AulaCalendarParser._parse_bool(data.get("responseRequired")),
             start_datetime = AulaCalendarParser._parse_datetime(data.get("startDateTime"), fix_timezone=False),
             title = AulaCalendarParser._parse_str(data.get("title")),
-            type = AulaCalendarParser._parse_str(data.get("type")),
+            type = CALENDAR_EVENT_TYPE.read(data.get("type")),
             lesson = AulaCalendarParser.parse_calendar_event_lesson(data.get("lesson")),
             primary_resource = AulaCalendarParser.parse_calendar_event_resource(data.get("primaryResource")),
             repeating = data.get("repeating") is not None,
             response_deadline = AulaCalendarParser._parse_nullable_datetime(data.get("responseDeadline"), fix_timezone=False),
-            response_status = AulaCalendarParser._parse_nullable_str(data.get("responseStatus")),
+            response_status = EVENT_RESPONSE_STATUS.read_nullable(data.get("responseStatus")),
             time_slot = AulaCalendarParser.parse_calendar_event_time_slot(data.get("timeSlot")),
         )
 
@@ -83,7 +84,7 @@ class AulaCalendarParser(AulaParser):
         if not data: return None
         result = AulaCalendarEventLesson(
             lesson_id = AulaCalendarParser._parse_str(data.get("lessonId")),
-            lesson_status = AulaCalendarParser._parse_str(data.get("lessonStatus")),
+            lesson_status = LESSON_STATUS.read_nullable(data.get("lessonStatus")),
             participants = AulaCalendarParser.parse_calendar_event_lesson_participants(data.get("participants")),
         )
         return result

@@ -13,7 +13,7 @@ import aiohttp
 import pytest
 from aiohttp import web
 
-from aula_connect import AulaClient, AulaLoginClient
+from aula_connect import AulaClient, AulaLoginClient, AulaUnknown
 from aula_connect.api.aula_errors import AulaApiError, MethodRefusedError
 from aula_connect.api.aula_proxy_client import _one_year_after
 from aula_connect.api.models.aula_presence_parser import AulaPresenceParser
@@ -305,16 +305,19 @@ def test_a_spare_time_activity_and_every_way_home_are_read() -> None:
     assert (decider.activity_type, decider.self_decider_start, decider.self_decider_end) == (AulaPresenceActivityType.SELF_DECIDER, clock(15), clock(16))
     assert decider.spare_time_activity == AulaSpareTimeActivity(clock(13), clock(14), None)
     assert not decider.repeats
-    assert (unknown.activity_type, unknown.repeat_pattern, unknown.repeats, unknown.comment) == (None, None, False, None)
+    assert (unknown.activity_type, unknown.repeat_pattern, unknown.repeats, unknown.comment) == (
+        AulaUnknown("presence.getPresenceTemplates activityType", 7), AulaUnknown("presence.getPresenceTemplates repeatPattern", "monthly"), False, None
+    )
 
 
-def test_a_week_aula_tells_nothing_of_has_no_plans_and_a_day_of_values_not_known_has_none_of_them() -> None:
+def test_a_week_aula_tells_nothing_of_has_no_plans_and_a_day_of_values_not_known_keeps_them_unknown() -> None:
     assert AulaPresencePlanParser.parse_plans_response({"data": None, "status": {"code": 0, "message": "OK"}}) == []
     day: Any = {"byDate": "2026-12-07T00:00:00", "activityType": "x", "entryTime": ""}
     [plan] = AulaPresencePlanParser.parse_plans_response(
         {"data": {"presenceWeekTemplates": [{"dayTemplates": [day]}]}, "status": {"code": 0, "message": "OK"}}
     )
-    assert (plan.child_id, plan.day, plan.id, plan.activity_type, plan.entry_time, plan.on_vacation) == (-1, date(2026, 12, 7), None, None, None, False)
+    assert (plan.child_id, plan.day, plan.id, plan.entry_time, plan.on_vacation) == (-1, date(2026, 12, 7), None, None, False)
+    assert plan.activity_type == AulaUnknown("presence.getPresenceTemplates activityType", "x")
 
 
 def test_a_read_of_no_child_asks_aula_nothing_and_a_period_backwards_is_refused() -> None:

@@ -576,7 +576,7 @@ def test_a_client_names_what_it_does_not_know_once_the_latest_first_and_a_new_ap
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[tuple[Anomaly, ...], ...]:
         before = client.anomalies()
         aula.version = SimulatedAulaApi.VERSION + 1
-        aula.notifications = [{"notificationArea": "Homework", "notificationEventType": "New", "messageText": "Alma"}]
+        aula.notifications = [{"notificationId": "New:1:Badge", "notificationArea": "Homework", "notificationEventType": "New", "messageText": "Alma"}]
         login = await client.login()
         children = AulaProxyClient.flatten_children(login.profiles)
         await client.get_notifications(children)
@@ -585,13 +585,18 @@ def test_a_client_names_what_it_does_not_know_once_the_latest_first_and_a_new_ap
         return before, client.anomalies(), client.anomalies(since=middle)
 
     before, after, recent = _client_run(act)
+    area = ("notifications.getNotificationsForActiveProfile notificationArea", "Homework")
+    event_type = ("notifications.getNotificationsForActiveProfile notificationEventType", "New")
     assert before == ()
-    assert [(anomaly.kind, anomaly.detail) for anomaly in after] == [
-        (AnomalyKind.UNKNOWN_NOTIFICATION_AREA, "Homework"),
-        (AnomalyKind.API_VERSION_CHANGED, str(SimulatedAulaApi.VERSION + 1)),
+    assert sorted((anomaly.kind, anomaly.field or "", anomaly.value or "") for anomaly in after[:2]) == [
+        (AnomalyKind.UNKNOWN_VALUE, *area),
+        (AnomalyKind.UNKNOWN_VALUE, *event_type),
     ]
-    assert after[0].last_seen >= after[1].last_seen and after[0].last_seen.tzinfo is timezone.utc
-    assert [(anomaly.kind, anomaly.detail) for anomaly in recent] == [(AnomalyKind.UNKNOWN_NOTIFICATION_AREA, "Homework")]
+    assert [(anomaly.kind, anomaly.detail, anomaly.field) for anomaly in after[2:]] == [
+        (AnomalyKind.API_VERSION_CHANGED, str(SimulatedAulaApi.VERSION + 1), None),
+    ]
+    assert after[0].last_seen >= after[2].last_seen and after[0].last_seen.tzinfo is timezone.utc
+    assert sorted((anomaly.field or "", anomaly.value or "") for anomaly in recent) == [area, event_type]
     assert "Alma" not in repr(after)
 
 
@@ -760,6 +765,25 @@ def test_an_area_that_is_no_name_is_named_by_what_stands_in_for_it() -> None:
         return sorted(anomaly.detail for anomaly in client.anomalies() if anomaly.kind is AnomalyKind.UNKNOWN_NOTIFICATION_AREA)
 
     assert _client_run(act) == ["<missing>", "<unrecognised>"]
+
+
+def test_an_area_the_unknown_value_keeps_as_aula_sent_it_is_only_an_unknown_value() -> None:
+    async def act(client: AulaClient, aula: SimulatedAulaApi) -> list[tuple[AnomalyKind, str | int | float | bool | None]]:
+        aula.notifications = [
+            {"notificationId": "New:1:Badge", "notificationArea": "Calendar2", "notificationEventType": "New"},
+            {"notificationId": "New:2:Badge", "notificationArea": 7, "notificationEventType": "New"},
+        ]
+        login = await client.login()
+        await client.get_notifications(AulaProxyClient.flatten_children(login.profiles))
+        kinds = (AnomalyKind.UNKNOWN_VALUE, AnomalyKind.UNKNOWN_NOTIFICATION_AREA)
+        found = [
+            (anomaly.kind, anomaly.value)
+            for anomaly in client.anomalies()
+            if anomaly.kind in kinds and anomaly.field != "notifications.getNotificationsForActiveProfile notificationEventType"
+        ]
+        return sorted(found, key=str)
+
+    assert _client_run(act) == [(AnomalyKind.UNKNOWN_VALUE, "Calendar2"), (AnomalyKind.UNKNOWN_VALUE, 7)]
 
 
 def test_a_login_at_the_version_known_and_notifications_of_known_areas_name_nothing() -> None:

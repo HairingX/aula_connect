@@ -1,6 +1,13 @@
 """The models of Aula's data, and the parsers that read them from Aula's answers."""
 
-from .constants import AulaCalendarEventType
+from .constants import AulaCalendarEventType, AulaWeeklyPlanTaskType
+from ..unknown import AulaUnknown, unknown_values
+from .aula_calendar_models import AulaEventResponse, AulaLessonStatus
+from .aula_message_thread_models import AulaMessageType
+from .aula_open_enums import OPEN_ENUMS, OpenEnum, known_value
+from .aula_parser import parse_person_label
+from .aula_post_models import AulaOpeningHoursType
+from .aula_presence_models import sick_route_of
 
 from .aula_birthday_parser import AulaBirthdayParser
 from .aula_calendar_parser import AulaCalendarParser
@@ -285,4 +292,18 @@ __all__ = [
     #newsletter (MinUddannelse)
     'AulaNewsletter',
     'AulaWeeklyNewsletter',
+
+    #enumerations read from Aula, and their unknown values
+    'AulaWeeklyPlanTaskType',
+    'AulaOpeningHoursType',
+    'AulaLessonStatus',
+    'AulaEventResponse',
+    'AulaMessageType',
+    'AulaUnknown',
+    'OPEN_ENUMS',
+    'OpenEnum',
+    'known_value',
+    'unknown_values',
+    'parse_person_label',
+    'sick_route_of',
 ]

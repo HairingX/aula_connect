@@ -13,6 +13,7 @@ from ..responses.get_event_by_id_response import (
 )
 from .aula_calendar_models import AulaCalendarEventTimeSlotEntryIndex
 from .aula_event_detail_models import AulaEventBooking, AulaEventDetail, AulaEventInvitation, AulaEventTime, AulaEventTimeSlot
+from .aula_open_enums import EVENT_RESPONSE, EVENT_TYPE
 from .aula_parser import AulaParser
 
 
@@ -36,7 +37,7 @@ class AulaEventDetailParser(AulaParser):
         return AulaEventDetail(
             id=parse._parse_int(data.get("id")),
             title=parse._parse_str(data.get("title")),
-            type=parse._parse_str(data.get("type")),
+            type=EVENT_TYPE.read(data.get("type")),
             all_day=parse._parse_bool(data.get("allDay")),
             start_datetime=parse._parse_datetime(data.get("startDateTime"), fix_timezone=False),
             end_datetime=parse._parse_datetime(data.get("endDateTime"), fix_timezone=False),
@@ -71,7 +72,7 @@ class AulaEventDetailParser(AulaParser):
         parse = AulaEventDetailParser
         return AulaEventInvitation(
             institution_profile_id=parse._parse_int(invitee["instProfile"].get("id")),
-            response=parse._parse_str(invitee.get("responseType")),
+            response=EVENT_RESPONSE.read(invitee.get("responseType")),
             answered_at=parse._parse_nullable_datetime(invitee.get("responseDateTime"), fix_timezone=False),
             role=parse._parse_str(invitee["instProfile"].get("role")),
             adults=parse._parse_nullable_int_safe(invitee.get("numberOfAdultParticipants")),

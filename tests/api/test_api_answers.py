@@ -211,7 +211,11 @@ def test_a_profile_context_aula_does_not_give_leaves_the_login_without_widgets(a
 
 @pytest.mark.parametrize(
     ("answer", "noted"),
-    [(_json({}, status=500), []), (_json({"status": {"message": "OK"}, "data": {"institutionProfiles": 5}}), ["profile master data"])],
+    [
+        (_json({}, status=500), []),
+        (_text("<html>"), ["profile master data"]),
+        (_json({"status": {"message": "OK"}, "data": {"institutionProfiles": 5}}), ["profile master data"]),
+    ],
 )
 def test_master_data_aula_does_not_give_leaves_the_children_without_their_main_group(answer: Handler, noted: list[str]) -> None:
     async def act(aula: SimulatedAulaApi, client: AulaProxyClient) -> tuple[str, list[str]]:

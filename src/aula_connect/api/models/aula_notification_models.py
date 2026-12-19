@@ -2,7 +2,7 @@
 
 A model has only the fields Aula was seen to send of its kind, or its web app reads of it. Every
 field is None where Aula leaves it out, or sends null or a value of another kind; a notification
-of an event type and an area not known keeps the names Aula sent, with what every notification has.
+of an event type and an area not known keeps them as unknown, with what every notification has.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, ClassVar
+
+from ..unknown import AulaUnknown
 
 
 class NotificationEventType(StrEnum):
@@ -169,6 +171,10 @@ def _bools(key: str) -> Any:
     return _from(key, "bools")
 
 
+def _enum(key: str) -> Any:
+    return _from(key, "enum")
+
+
 def twin_key(notification_id: str) -> str:
     """What a notification shares with its twin, Aula's same notification shown the other way:
     the first two ':'-separated parts of its id."""
@@ -179,7 +185,7 @@ def twin_key(notification_id: str) -> str:
 class AulaNotification:
     """What every notification has; all that is read of one of an event type and an area not known.
 
-    The area, event type and type are the names Aula sent, known or not.
+    The area, the event type and the type are unknown where Aula names one not known.
     """
 
     NOTIFICATION_AREA: ClassVar[NotificationArea | None] = None
@@ -188,9 +194,9 @@ class AulaNotification:
     """The event type this model is for; None for every event type not known."""
 
     notification_id: str = field(metadata={"aula": "notificationId", "read": "id"})
-    notification_area: str | None = _str("notificationArea")
-    notification_event_type: str | None = _str("notificationEventType")
-    notification_type: str | None = _str("notificationType")
+    notification_area: NotificationArea | AulaUnknown | None = _enum("notificationArea")
+    notification_event_type: NotificationEventType | AulaUnknown | None = _enum("notificationEventType")
+    notification_type: NotificationType | AulaUnknown | None = _enum("notificationType")
     expires: datetime | None = _time("expires")
     triggered: datetime | None = _time("triggered")
     institution_code: str | None = _str("institutionCode")
@@ -199,14 +205,14 @@ class AulaNotification:
     related_child_institution_profile_id: int | None = _int("relatedChildInstitutionProfileId")
 
     @property
-    def area(self) -> NotificationArea | None:
-        """The area, where it is one known."""
-        return _known(NotificationArea, self.notification_area)
+    def area(self) -> NotificationArea | AulaUnknown | None:
+        """The area; None where Aula sent none."""
+        return self.notification_area
 
     @property
-    def event_type(self) -> NotificationEventType | None:
-        """The event type, where it is one known."""
-        return _known(NotificationEventType, self.notification_event_type)
+    def event_type(self) -> NotificationEventType | AulaUnknown | None:
+        """The event type; None where Aula sent none."""
+        return self.notification_event_type
 
     @property
     def twin_key(self) -> str:

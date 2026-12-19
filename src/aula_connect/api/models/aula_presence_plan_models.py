@@ -5,6 +5,7 @@ from datetime import date, time
 from enum import StrEnum
 from typing import List
 
+from ..unknown import AulaUnknown
 from .aula_presence_models import AulaPresenceActivityType, AulaPresenceConfiguration, AulaPresenceModuleType
 
 
@@ -32,8 +33,8 @@ class AulaPresencePlan:
     child_id: int
     """The child's institution profile id."""
     day: date
-    activity_type: AulaPresenceActivityType | None
-    """How the child goes home; None where no way is planned, or Aula tells one this library does not know."""
+    activity_type: AulaPresenceActivityType | AulaUnknown | None
+    """How the child goes home; None where no way is planned."""
     entry_time: time | None
     """When the child comes."""
     exit_time: time | None
@@ -45,8 +46,8 @@ class AulaPresencePlan:
     """The interval within which a child that decides itself goes."""
     comment: str | None
     spare_time_activity: AulaSpareTimeActivity | None
-    repeat_pattern: AulaRepeatPattern | None
-    """How the plan repeats; None where Aula tells a pattern this library does not know."""
+    repeat_pattern: AulaRepeatPattern | AulaUnknown | None
+    """How the plan repeats; None where Aula tells none."""
     repeat_from: date | None
     """The first day of the plan the day is part of."""
     repeat_to: date | None
@@ -62,8 +63,8 @@ class AulaPresencePlan:
 
     @property
     def repeats(self) -> bool:
-        """Whether the day is part of a plan that repeats."""
-        return self.repeat_pattern not in (None, AulaRepeatPattern.NEVER)
+        """Whether the day is part of a plan that repeats by a pattern known."""
+        return self.repeat_pattern in (AulaRepeatPattern.WEEKLY, AulaRepeatPattern.EVERY_2_WEEKS)
 
 
 @dataclass(frozen=True)

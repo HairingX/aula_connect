@@ -50,22 +50,24 @@ not send is refused with `ValueError`, before anything is sent.
 
 - **Presence module.** `get_presence_configurations(children)` tells, per child, what the
   guardian's dashboard may do with each part of Aula's presence module, its coming and going,
-  such as `report_sick` or `vacation`: `deactivated`, `readable` or `editable`, and the ways home it
-  offers the child (`activity_types()`: picked up, deciding itself, sent home, going home with
-  another child).
+  such as `report_sick` or `vacation`: `deactivated`, `readable` or `editable` (unknown, and not
+  editable, where Aula names another), and the ways home it offers the child (`activity_types()`:
+  picked up, deciding itself, sent home, going home with another child).
 - **Reporting sick.** `report_sick(child)` reports the child sick today, once, and
   `undo_sick(child)` takes it back where that can be done. `get_sick_report_route(child)` says
   where a child is reported sick:
   - `AULA`: in Aula's presence module, where the guardian's dashboard may change `report_sick`.
-    Aula then informs the daycare or after-school staff only, never the school, and takes the
-    report back by itself the next day; `undo_sick` takes it back where Aula tells the child as
-    sick today.
+    Aula then informs the daycare or after-school staff only, never the school; `undo_sick` takes
+    it back where Aula tells the child as sick today.
   - `TABULEX`: otherwise, where the login has IST's widget into Tabulex. The child is found in
     Tabulex's parent portal by its whole name - Tabulex's first name holds every given name -
     else by its first name, and only at the institution Aula has it at, Tabulex's school code
     being Aula's institution code; then it is reported sick there for today. Tabulex takes no report back: `undo_sick` raises
     `SickReportFinalError`.
   - `NONE`: otherwise. Reporting sick raises `NoSickReportRouteError`.
+
+  `sick_route_of(configurations, child, has_tabulex)` gives the same route from the child's
+  presence configurations and whether the login has IST's widget, asking Aula nothing.
 
   `check_sick_report(child)` tells what a report would do without sending anything: the route,
   whether the child is found there (in Tabulex, by its name), whether it is reported sick there
@@ -103,7 +105,7 @@ not send is refused with `ValueError`, before anything is sent.
   knows, whatever area it comes from; one of a type not known into the model of its area. A model
   has only the fields Aula was seen to send of its kind or its web app reads of it, each None
   where Aula leaves it out or sends a value of another kind. One of a type and an area not known
-  is read all the same, with the names Aula sent (`docs/aula-notifications.md`).
+  is read all the same, its area and event type unknown (`docs/aula-notifications.md`).
 - **Seen.** `delete_notifications(notifications)` tells Aula the guardian has
   seen what they are about, as Aula's portal does when a post or a picture is shown: Aula deletes
   them, and the post or picture is new no more. Each is deleted with its twin, the same
@@ -162,7 +164,9 @@ not send is refused with `ValueError`, before anything is sent.
   relates to each child and the names saved for it; `add_pickup_name(children, name)` saves a
   name of 2 to 100 characters for the children, and `delete_pickup_suggestion(suggestion_id)`
   deletes one saved for the login's children. `get_go_home_with(child)` lists the children a
-  child may go home with, each named as a plan names it (`exit_with`).
+  child may go home with, each named as a plan names it (`exit_with`). `parse_person_label(text)`
+  splits such a label into the name and the text in parentheses after it: "Mette Hansen (Mor)"
+  is `("Mette Hansen", "Mor")`, and a label without one is its name and None.
 - **Contact lists.** `get_groups(children)` gives the groups each child is in,
   such as its class and its after-school club, by the child's id, the one Aula's portal shows
   first marked `default`; `get_contacts(group_id)` the guardians of a group's contact list by
@@ -276,12 +280,28 @@ never those of a thread unread, nor of one Aula marks sensitive, which the clien
 contact list of children of every group of the children is read, its first page, and kept only
 until `responses` has given it, replaced as every answer is.
 
+Every value Aula sends for an enumeration - a child's presence status, a kind of opening hours, a
+lesson's status, an event's type, an invitation's answer and the guardian's answer to an event,
+a way home, a plan's repeat, a weekly plan task's type, a message's type, a notification's area,
+event type and type, a permission of the presence module - is read as one of its members, or,
+where it names none, as `AulaUnknown`, with the method and the key Aula sent it under (`field`,
+such as `"presence.getDailyOverview status"`) and Aula's raw value: unknown is never None, which
+means only that Aula sent none. A value that is no number, truth value or name is kept as the name
+of its type, such as `"dict"`; where Aula sends none of a value a field must have, it is unknown
+as `"NoneType"`, and noted as of a shape not known.
+`unknown_values(model)` lists the unknown values in a parsed answer, and
+`known_value(field, value)` tells whether a value is one of the members of a field's
+enumeration. A daily overview (`get_daily_overviews`) is Aula's present registration of the child:
+its times are those of the child's last registration and name no day, and its status is None
+where Aula sent none.
+
 `client.anomalies(since=None)` names what Aula sent that the client does not know or could not
 read, each `Anomaly` once with its `kind`, its `detail` and when it was `last_seen`, the latest
-first: a notification of an unknown area, an answer that could not be read, an answer in a shape
-other than the one known (`docs/aula-shapes.md`), a version of Aula's API the client was not made
-for, met again at each login while it lasts. None tells any of Aula's data,
-so a caller can show them and ask for the answers when Aula changes; `since`, a time with its zone,
+first: a value of an enumeration not known (`unknown_value`, once for each `field` and `value`),
+a notification whose area is missing or no name, an answer that could not be read, an answer in a
+shape other than the one known (`docs/aula-shapes.md`), a version of Aula's API the client was not
+made for, met again at each login while it lasts. None tells any of Aula's data but an
+enumeration's raw value, so a caller can show them and ask for the answers when Aula changes; `since`, a time with its zone,
 leaves out what was not met again since. A later minor version may add a kind, never rename or
 remove one, so a caller handles a kind it does not know.
 

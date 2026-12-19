@@ -1,7 +1,16 @@
 """Aula's presence module, its coming and going: a child's status, what a guardian may do, and how a child is reported sick."""
 
+from __future__ import annotations
+
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
+from typing import TYPE_CHECKING
+
+from ..unknown import AulaUnknown
+
+if TYPE_CHECKING:
+    from .aula_profile_models import AulaChildProfile
 
 
 class AulaPresenceStatus(IntEnum):
@@ -55,7 +64,7 @@ class AulaPresenceConfiguration:
     """What a child's guardian may see and do in the presence module, on the guardian's dashboard."""
     child_id: int
     """The child's institution profile id."""
-    modules: dict[str, AulaPresencePermission] = field(default_factory=lambda: {})
+    modules: dict[str, AulaPresencePermission | AulaUnknown] = field(default_factory=lambda: {})
     """The permission of each part, by Aula's name of it; a part Aula does not name is deactivated."""
     pickup: bool = False
     """Whether the child may be fetched by someone named."""
@@ -76,12 +85,12 @@ class AulaPresenceConfiguration:
         )
         return [kind for on, kind in offered if on]
 
-    def permission(self, module: str) -> AulaPresencePermission:
+    def permission(self, module: str) -> AulaPresencePermission | AulaUnknown:
         """The permission of the part `module`, such as `AulaPresenceModuleType.REPORT_SICK`."""
         return self.modules.get(module, AulaPresencePermission.DEACTIVATED)
 
     def editable(self, module: str) -> bool:
-        """Whether the guardian may change the part `module`."""
+        """Whether the guardian may change the part `module`; not where its permission is unknown."""
         return self.permission(module) is AulaPresencePermission.EDITABLE
 
 
@@ -93,6 +102,15 @@ class AulaSickReportRoute(StrEnum):
     """IST's Tabulex, through its widget in Aula."""
     NONE = "none"
     """Nowhere this library knows of."""
+
+
+def sick_route_of(configurations: Iterable[AulaPresenceConfiguration], child: AulaChildProfile, has_tabulex: bool) -> AulaSickReportRoute:
+    """Where `child` is reported sick, by its presence configurations and whether the login has
+    IST's widget into Tabulex: in Aula's presence module where the guardian's dashboard may change
+    the part `report_sick`; else through Tabulex, where the login has its widget; else nowhere known."""
+    if any(found.child_id == child.id and found.editable(AulaPresenceModuleType.REPORT_SICK) for found in configurations):
+        return AulaSickReportRoute.AULA
+    return AulaSickReportRoute.TABULEX if has_tabulex else AulaSickReportRoute.NONE
 
 
 @dataclass(frozen=True)

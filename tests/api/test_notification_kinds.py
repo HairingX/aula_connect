@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import pytest
 
+from aula_connect import AulaUnknown
 from aula_connect.api.models.aula_notification_models import (
     AREA_MODELS,
     AULA_NOTIFICATION_TYPES,
@@ -91,7 +92,7 @@ def test_every_field_aula_leaves_out_is_none_never_a_value_standing_in_for_it(ev
     assert {name: getattr(parsed, name) for name in left_out} == dict.fromkeys(left_out)
 
 
-def test_a_field_aula_sends_of_another_kind_is_none() -> None:
+def test_a_field_aula_sends_of_another_kind_is_none_but_an_enumeration_which_is_unknown() -> None:
     data = {
         "notificationId": "x",
         "notificationArea": ["Calendar"],
@@ -106,7 +107,12 @@ def test_a_field_aula_sends_of_another_kind_is_none() -> None:
         "dayInMonth": True,
     }
     parsed = AulaNotificationParser.parse_as(AulaInvitedToRepeatingEventNotification, data)
-    assert (parsed.notification_area, parsed.notification_type, parsed.event_id, parsed.title) == (None, None, None, None)
+    assert (parsed.notification_area, parsed.notification_type, parsed.event_id, parsed.title) == (
+        AulaUnknown("notifications.getNotificationsForActiveProfile notificationArea", "list"),
+        AulaUnknown("notifications.getNotificationsForActiveProfile notificationType", True),
+        None,
+        None,
+    )
     assert (parsed.is_all_day_event, parsed.start_datetime, parsed.end_datetime) == (None, None, None)
     media = AulaNotificationParser.parse_as(AulaGalleryNotification, {"notificationId": "x", "mediaIds": [1, "2", None, True]})
     assert media.media_ids == [1]
@@ -129,18 +135,20 @@ def test_a_known_event_type_is_read_into_its_model_whatever_area_aula_sends_it_f
     assert type(AulaNotificationParser.parse_notification(cast(Any, calendar))) is AulaVacationResponseRequiredNotification
 
 
-def test_an_event_type_not_known_keeps_its_name_in_its_areas_model() -> None:
+def test_an_event_type_not_known_is_unknown_in_its_areas_model() -> None:
     data = {"notificationId": "x", "notificationArea": "Posts", "notificationEventType": "PostWasLiked", "postId": 5}
     parsed = AulaNotificationParser.parse_notification(cast(Any, data))
     assert type(parsed) is AulaPostNotification and parsed.post_id == 5
-    assert (parsed.notification_event_type, parsed.event_type, parsed.area) == ("PostWasLiked", None, NotificationArea.POSTS)
+    assert (parsed.event_type, parsed.area) == (AulaUnknown("notifications.getNotificationsForActiveProfile notificationEventType", "PostWasLiked"), NotificationArea.POSTS)
 
 
-def test_an_area_not_known_keeps_its_names_with_what_every_notification_has() -> None:
+def test_an_area_not_known_is_unknown_with_what_every_notification_has() -> None:
     data = {"notificationId": "x", "notificationArea": "Homework", "notificationEventType": "HomeworkGiven", "institutionProfileId": 21}
     parsed = AulaNotificationParser.parse_notification(cast(Any, data))
     assert type(parsed) is AulaNotification
-    assert (parsed.notification_area, parsed.notification_event_type, parsed.institution_profile_id) == ("Homework", "HomeworkGiven", 21)
+    assert (parsed.notification_area, parsed.notification_event_type, parsed.institution_profile_id) == (
+        AulaUnknown("notifications.getNotificationsForActiveProfile notificationArea", "Homework"), AulaUnknown("notifications.getNotificationsForActiveProfile notificationEventType", "HomeworkGiven"), 21
+    )
     assert notification_model(None, None) is AulaNotification
 
 
@@ -193,7 +201,7 @@ def test_opening_an_album_takes_the_notifications_that_it_was_shared_or_had_pict
     added_in_album = _media("MediaAddedToAlbum", "MediaAddedToAlbum:5:Badge", albumId=7, notificationArea="Album")
     other_album = _media("AlbumShared", "AlbumShared:3:Badge", albumId=8)
     new = _media("NewMedia", "NewMedia:4:Badge", albumId=7, mediaId=40)
-    message = AulaMessageNotification(notification_id="m", notification_event_type="AlbumShared")
+    message = AulaMessageNotification(notification_id="m", notification_event_type=NotificationEventType.ALBUM_SHARED)
     found = opened_album([shared, added, added_in_album, other_album, new, message], 7)
     assert found == [shared, added, added_in_album]
 

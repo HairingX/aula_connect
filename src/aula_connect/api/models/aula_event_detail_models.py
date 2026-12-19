@@ -4,8 +4,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import List
 
-from .aula_calendar_models import AulaCalendarEventTimeSlotEntryIndex
+from ..unknown import AulaUnknown
+from .aula_calendar_models import AulaCalendarEventTimeSlotEntryIndex, AulaEventResponse
 from .aula_parser import local_day
+from .constants import AulaCalendarEventType
 
 EVENT_ANSWERS = ("accepted", "declined")
 """The answers a guardian gives an invitation, as Aula's portal offers them: no "tentative"."""
@@ -18,8 +20,7 @@ PARTICIPANTS_MAX = 20
 class AulaEventInvitation:
     """One invitation to an event and its answer, by the institution profile invited, not by name."""
     institution_profile_id: int
-    response: str
-    """Aula's answer, such as "accepted" or "waiting"."""
+    response: AulaEventResponse | AulaUnknown
     answered_at: datetime | None
     role: str = ""
     """The role of the one invited, such as "guardian", "child" or "employee"."""
@@ -77,7 +78,7 @@ class AulaEventDetail:
     """
     id: int
     title: str
-    type: str
+    type: AulaCalendarEventType | AulaUnknown
     all_day: bool
     start_datetime: datetime
     end_datetime: datetime

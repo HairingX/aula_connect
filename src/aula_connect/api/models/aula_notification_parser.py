@@ -17,9 +17,17 @@ from .aula_notification_models import (
     AulaPresenceNotification,
     notification_model,
 )
+from .aula_open_enums import NOTIFICATION_AREA, NOTIFICATION_EVENT_TYPE, NOTIFICATION_TYPE, OpenEnum
 from .aula_parser import AulaParser
 
 _LOGGER = logging.getLogger(__name__)
+
+_ENUMS: Mapping[str, OpenEnum[Any]] = {
+    "notificationArea": NOTIFICATION_AREA,
+    "notificationEventType": NOTIFICATION_EVENT_TYPE,
+    "notificationType": NOTIFICATION_TYPE,
+}
+"""The enumeration each key of a notification read as one is read from."""
 
 
 def _at(data: Mapping[str, Any], path: str) -> Any:
@@ -40,13 +48,16 @@ class AulaNotificationParser(AulaParser):
         Raises:
             ValueError: The notification has no id.
         """
-        values = {item.name: AulaNotificationParser._read(item.metadata["read"], _at(data, item.metadata["aula"])) for item in fields(model)}
+        values = {item.name: AulaNotificationParser._read(item.metadata["read"], item.metadata["aula"], _at(data, item.metadata["aula"])) for item in fields(model)}
         return model(**values)
 
     @staticmethod
-    def _read(kind: str, value: Any) -> Any:
-        """`value` read as a field of `kind`: None where Aula sent none, or a value of another kind."""
+    def _read(kind: str, key: str, value: Any) -> Any:
+        """`value`, sent under `key`, read as a field of `kind`: None where Aula sent none, or a value
+        of another kind but for an enumeration, where it is unknown."""
         match kind:
+            case "enum":
+                return _ENUMS[key].read_nullable(value)
             case "id":
                 if not isinstance(value, str) or not value:
                     raise ValueError("A notification has no id")

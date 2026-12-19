@@ -4,6 +4,9 @@ from dataclasses import dataclass
 import datetime
 from typing import List, Optional
 
+from ..unknown import AulaUnknown
+from .constants import AulaWeeklyPlanTaskType
+
 @dataclass
 class AulaDailyPlanTask:
     """A task/entry in a daily plan from the Meebook weekly plan API.
@@ -13,9 +16,8 @@ class AulaDailyPlanTask:
     group: The class/group name. Freeform text, e.g. `1A`, `1a matematik`
     id: Unique task ID
     pill: Subject label, e.g. `Matematik`, `Dansk`. Used as a category/tag in the Aula UI.
-    type: Task type. Known values:
-        - "task": An assignment that must be completed (shown with clock icon in Aula)
-        - "comment": Informational comment (shown with info icon in Aula)
+    type: Task type: an assignment that must be completed (shown with a clock icon in Aula), or an
+        informational comment (shown with an info icon)
     editUrl: URL for editing the task in Meebook (optional)
     title: Task title, used for assignment-type tasks (optional)
     """
@@ -24,7 +26,7 @@ class AulaDailyPlanTask:
     group: str
     id: int
     pill: str
-    type: str
+    type: AulaWeeklyPlanTaskType | AulaUnknown
     editUrl: Optional[str|None] = None
     title: Optional[str|None] = None
 

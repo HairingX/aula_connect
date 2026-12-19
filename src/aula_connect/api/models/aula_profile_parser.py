@@ -10,6 +10,7 @@ from ..responses.get_profile_context_response import *
 from ..responses.get_profile_master_data_response import *
 from ..utils.list_utils import list_without_none
 
+from .aula_open_enums import DAILY_OVERVIEW_STATUS
 from .aula_parser import AulaParser
 from .aula_profile_models import *
 
@@ -163,7 +164,7 @@ class AulaProfileParser(AulaParser):
             is_planned_times_outside_opening_hours = AulaProfileParser._parse_nullable_bool(data.get("isPlannedTimesOutsideOpeningHours")),
             location = AulaProfileParser.parse_location(data.get("location")),
             spare_time_activity = AulaProfileParser._parse_nullable_str(data.get("spareTimeActivity")),
-            status = AulaProfileParser._parse_int(data.get("status", 0)),
+            status = DAILY_OVERVIEW_STATUS.read_nullable(data.get("status")),
         )
         return result
 

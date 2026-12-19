@@ -16,7 +16,7 @@ import aiohttp
 import pytest
 from aiohttp import web
 
-from aula_connect import AulaClient, AulaLoginClient
+from aula_connect import AulaClient, AulaLoginClient, AulaUnknown
 from aula_connect.api.aula_errors import (
     AulaApiError,
     MethodRefusedError,
@@ -34,6 +34,7 @@ from aula_connect.api.module import (
     AulaSickReportRoute,
     AulaVacationDay,
     AulaVacationRequestDetail,
+    sick_route_of,
 )
 from aula_connect.api.responses.get_presence_configuration_by_child_ids_response import AulaGetPresenceConfigurationByChildIdsResponse
 from aula_connect.api.responses.get_vacation_announcements_by_children_response import AulaGetVacationAnnouncementsByChildrenResponse
@@ -193,7 +194,43 @@ def test_a_child_with_no_route_known_cannot_be_reported_sick(widget: dict[str, o
     assert _written(aula) == []
 
 
-def test_only_the_guardian_dashboard_counts_and_a_permission_aula_names_otherwise_is_deactivated() -> None:
+@pytest.mark.parametrize(
+    ("modules", "widget", "expected"),
+    [
+        ({"report_sick": "editable"}, TABULEX, AulaSickReportRoute.AULA),
+        ({"report_sick": "readable"}, TABULEX, AulaSickReportRoute.TABULEX),
+        ({"report_sick": "approvable"}, TABULEX, AulaSickReportRoute.TABULEX),
+        ({}, {}, AulaSickReportRoute.NONE),
+    ],
+    ids=["aula", "tabulex", "an unknown permission", "none"],
+)
+def test_sick_route_of_is_the_route_get_sick_report_route_gives(modules: dict[str, str], widget: dict[str, object], expected: AulaSickReportRoute) -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.presence_modules = modules
+        aula.widgets.append("0101")
+        aula.widget_fields["0101"] = widget
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        configurations = await client.api.get_presence_configurations([child])
+        return sick_route_of(configurations, child, client.api.has_tabulex()), await client.get_sick_report_route(child)
+
+    (pure, read), _, _ = _run(arrange, act)
+    assert pure is read is expected
+
+
+@pytest.mark.parametrize("status", [{}, {"status": 25}], ids=["none", "an unknown status"])
+def test_a_sick_check_cannot_tell_a_child_sick_or_well_by_a_status_aula_does_not_tell(status: dict[str, object]) -> None:
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.daily_overviews = [{"id": 1, "institutionProfile": {"id": 11, "institutionCode": "S1", "institutionName": "School"}, **status}]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.check_sick_report(child)
+
+    check, _, _ = _run(arrange, act)
+    assert (check.route, check.sick_today) == (AulaSickReportRoute.AULA, None)
+
+
+def test_only_the_guardian_dashboard_counts_and_a_permission_aula_names_otherwise_is_unknown() -> None:
     configuration = AulaPresenceParser.parse_configuration(
         {
             "uniStudentId": 11,
@@ -205,7 +242,8 @@ def test_only_the_guardian_dashboard_counts_and_a_permission_aula_names_otherwis
             },
         }
     )
-    assert configuration.modules == {"report_sick": AulaPresencePermission.DEACTIVATED}
+    assert configuration.modules == {"report_sick": AulaUnknown("presence.getPresenceConfigurationByChildIds permission", "writable")}
+    assert configuration.permission(AulaPresenceModuleType.VACATION) is AulaPresencePermission.DEACTIVATED
     assert not configuration.editable(AulaPresenceModuleType.VACATION)
     assert AulaPresenceParser.parse_configuration({"uniStudentId": 11}).modules == {}
 

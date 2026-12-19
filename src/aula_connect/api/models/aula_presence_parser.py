@@ -6,6 +6,8 @@ from ..responses.get_presence_configuration_by_child_ids_response import (
     AulaChildPresenceConfigurationData,
     AulaGetPresenceConfigurationByChildIdsResponse,
 )
+from ..unknown import AulaUnknown
+from .aula_open_enums import PRESENCE_PERMISSION
 from .aula_parser import AulaParser
 from .aula_presence_models import AulaPresenceConfiguration, AulaPresencePermission
 
@@ -23,17 +25,14 @@ class AulaPresenceParser(AulaParser):
 
     @staticmethod
     def parse_configuration(data: AulaChildPresenceConfigurationData) -> AulaPresenceConfiguration:
-        """A child's configuration on the guardian's dashboard, and the ways it may go home; a permission Aula names otherwise is taken as deactivated."""
+        """A child's configuration on the guardian's dashboard, and the ways it may go home."""
         configuration = data.get("presenceConfiguration") or {}
         settings = configuration.get("dashboardModuleSettings") or []
         guardian = next((setting for setting in settings if setting.get("presenceDashboardContext") == GUARDIAN_DASHBOARD), None)
-        known = {str(permission) for permission in AulaPresencePermission}
-        modules: dict[str, AulaPresencePermission] = {}
-        for module in ((guardian or {}).get("presenceModules") or []):
-            permission = AulaPresenceParser._parse_str(module.get("permission"))
-            modules[AulaPresenceParser._parse_str(module.get("moduleType"))] = (
-                AulaPresencePermission(permission) if permission in known else AulaPresencePermission.DEACTIVATED
-            )
+        modules: dict[str, AulaPresencePermission | AulaUnknown] = {
+            AulaPresenceParser._parse_str(module.get("moduleType")): PRESENCE_PERMISSION.read(module.get("permission"))
+            for module in ((guardian or {}).get("presenceModules") or [])
+        }
         parse = AulaPresenceParser._parse_bool
         return AulaPresenceConfiguration(
             child_id=AulaPresenceParser._parse_int(data.get("uniStudentId")),
