@@ -442,13 +442,26 @@ def test_the_overlap_of_a_repeating_plan_is_its_period_and_none_where_nothing_ov
 
 def test_an_overlap_with_a_plan_of_an_end_ends_with_it() -> None:
     def arrange(aula: SimulatedAulaApi) -> None:
-        aula.presence_plans = [_plan(repeatToDate=(MONDAY + timedelta(days=7)).isoformat())]
+        aula.presence_plans = [_plan(repeatToDate=(MONDAY + timedelta(days=6)).isoformat())]
 
     async def act(client: AulaClient, child: AulaChildProfile) -> Any:
         return await client.get_presence_plan_overlap(child, MONDAY, AulaRepeatPattern.EVERY_2_WEEKS)
 
     overlap, _, _ = _run(arrange, act)
     assert overlap == AulaPresencePlanOverlap(MONDAY, MONDAY)
+
+
+def test_every_other_week_falls_on_week_1_after_week_53_as_both_are_odd() -> None:
+    week_53, week_1 = date(2026, 12, 28), date(2027, 1, 4)
+
+    def arrange(aula: SimulatedAulaApi) -> None:
+        aula.presence_plans = [_plan(byDate=week_53.isoformat(), repeatToDate=week_1.isoformat())]
+
+    async def act(client: AulaClient, child: AulaChildProfile) -> Any:
+        return await client.get_presence_plan_overlap(child, week_53, AulaRepeatPattern.EVERY_2_WEEKS)
+
+    overlap, _, _ = _run(arrange, act)
+    assert overlap == AulaPresencePlanOverlap(week_53, week_1)
 
 
 def test_an_overlap_aula_tells_without_a_start_is_none() -> None:
