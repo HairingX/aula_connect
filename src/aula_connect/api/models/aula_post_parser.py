@@ -5,7 +5,7 @@ from typing import Any, List
 
 from ..responses.get_all_posts_response import AulaGetAllPostsResponse, AulaGetPostByIdResponse, AulaPostAttachmentData, AulaPostData
 from ..responses.get_opening_hours_response import AulaGetClosedDaysResponse, AulaGetOpeningHoursResponse
-from .aula_open_enums import OPENING_HOURS_TYPE
+from .aula_open_enums import OPENING_HOURS_TYPE, POST_MEDIA_TYPE
 from .aula_parser import AulaParser
 from .aula_post_models import AulaClosedDay, AulaOpeningDay, AulaPost, AulaPostAttachment, AulaPosts
 
@@ -70,6 +70,7 @@ class AulaPostParser(AulaParser):
             url=(file or {}).get("url") or None,
             thumbnail_url=(media.get("largeThumbnailUrl") or media.get("thumbnailUrl") or None) if media else None,
             is_media=media is not None,
+            media_type=POST_MEDIA_TYPE.read_nullable(media.get("mediaType")) if media else None,
         )
 
     @staticmethod

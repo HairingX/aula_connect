@@ -15,7 +15,7 @@ from ..unknown import AulaUnknown, raw_value
 from .aula_calendar_models import AulaEventResponse, AulaLessonStatus
 from .aula_message_thread_models import AulaMessageType
 from .aula_notification_models import NotificationArea, NotificationEventType, NotificationType
-from .aula_post_models import AulaOpeningHoursType
+from .aula_post_models import AulaMediaType, AulaOpeningHoursType
 from .aula_presence_models import AulaPresenceActivityType, AulaPresencePermission, AulaPresenceStatus
 from .aula_presence_plan_models import AulaRepeatPattern
 from .constants import AulaCalendarEventType, AulaWeeklyPlanTaskType
@@ -55,6 +55,8 @@ PLAN_REPEAT_PATTERN = OpenEnum("presence.getPresenceTemplates repeatPattern", Au
 PRESENCE_PERMISSION = OpenEnum("presence.getPresenceConfigurationByChildIds permission", AulaPresencePermission)
 WEEKLY_PLAN_TASK_TYPE = OpenEnum("/aulaapi/relatedweekplan/all type", AulaWeeklyPlanTaskType)
 MESSAGE_TYPE = OpenEnum("messaging.getMessagesForThread messageType", AulaMessageType)
+MESSAGE_MEDIA_TYPE = OpenEnum("messaging.getMessagesForThread mediaType", AulaMediaType)
+POST_MEDIA_TYPE = OpenEnum("posts.getAllPosts mediaType", AulaMediaType)
 NOTIFICATION_AREA = OpenEnum("notifications.getNotificationsForActiveProfile notificationArea", NotificationArea)
 NOTIFICATION_EVENT_TYPE = OpenEnum("notifications.getNotificationsForActiveProfile notificationEventType", NotificationEventType)
 NOTIFICATION_TYPE = OpenEnum("notifications.getNotificationsForActiveProfile notificationType", NotificationType)
@@ -74,6 +76,8 @@ OPEN_ENUMS: Mapping[str, OpenEnum[Any]] = {
         PRESENCE_PERMISSION,
         WEEKLY_PLAN_TASK_TYPE,
         MESSAGE_TYPE,
+        MESSAGE_MEDIA_TYPE,
+        POST_MEDIA_TYPE,
         NOTIFICATION_AREA,
         NOTIFICATION_EVENT_TYPE,
         NOTIFICATION_TYPE,

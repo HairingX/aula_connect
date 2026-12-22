@@ -6,6 +6,7 @@ from enum import StrEnum
 from typing import List, Optional
 
 from ..unknown import AulaUnknown
+from .aula_post_models import AulaMediaType
 
 
 class AulaMessageType(StrEnum):
@@ -54,6 +55,8 @@ class AulaMessageAttachment:
     for one Aula does not have available."""
     thumbnail_url: str | None = None
     """A small picture of a picture or a video."""
+    media_type: AulaMediaType | AulaUnknown | None = None
+    """What a medium is; None for anything else, and where Aula does not tell."""
 
 
 @dataclass

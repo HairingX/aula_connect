@@ -8,15 +8,25 @@ from typing import List
 from ..unknown import AulaUnknown
 
 
+class AulaMediaType(StrEnum):
+    """What Aula tells a medium is."""
+    IMAGE = "image"
+    VIDEO = "video"
+    SOUND = "sound"
+    LINK = "link"
+
+
 @dataclass
 class AulaPostAttachment:
-    """What is attached to a post: a file, a picture or a video."""
+    """What is attached to a post: a file or a medium."""
     name: str
     url: str | None
     """Where it is, for a while: Aula's links to files expire."""
     thumbnail_url: str | None
     """A small picture of it, for a picture or a video; None for a file."""
     is_media: bool
+    media_type: AulaMediaType | AulaUnknown | None = None
+    """What the medium is; None for a file, and where Aula does not tell."""
 
 
 @dataclass

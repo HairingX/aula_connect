@@ -119,6 +119,7 @@ from .aula_post_models import (
     AulaClosedDay,
     AulaOpeningDay,
     AulaPost,
+    AulaMediaType,
     AulaPostAttachment,
     AulaPosts,
 )
@@ -262,6 +263,7 @@ __all__ = [
     'AulaAlbumMedia',
     'AulaMedia',
     'AulaPost',
+    'AulaMediaType',
     'AulaPostAttachment',
     'AulaPosts',
     #vacation
