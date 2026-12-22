@@ -40,6 +40,7 @@ Read this before assuming anything about how Aula behaves, and add every new fin
 | Aula's web app reads an album's pictures with `gallery.getMedia` 12 at a time (`limit` 12, from `index` 0, the next 12 as the guardian scrolls), newest uploaded first. | 2026-12-14 | web app (the album view's `currentLimit`) | proven |
 | An album's pictures may be missing from `gallery.getMedia` in the first minutes after the album is created, while the album list already shows it. | 2026-12-01 | diagnostics | seen once, cause not proven |
 | Aula's web app asks `gallery.getAlbums` with `sortOn` `mediaCreatedAt` and `orderDirection` `desc` unless the guardian chooses otherwise: the albums with the newest pictures first ("newest media"). It also offers `createdAt` ("creation date") and `title` ("name"), each either way. An album's card shows its `creationDate` whatever the order. | 2026-12-10 | web app (the gallery's `sortOn` default, its sort options, the album card's `createdAt`) | proven |
+| A medium's `mediaType` is `image`, `video`, `sound` or `link` (`posts`, `messaging` and `gallery` alike). Aula's web app shows what is attached as pictures, videos and sound in a viewer of its own that steps from one to the next. | 2026-12-22 | web app (the media types' enumeration, the attachments' `attachmentClicked`) | proven for the values; `link` not seen in an answer |
 
 ## Notifications
 

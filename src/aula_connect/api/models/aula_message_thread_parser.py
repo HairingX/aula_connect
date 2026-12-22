@@ -7,7 +7,7 @@ from ..responses.get_message_threads_response import *
 from ..utils.list_utils import list_without_none
 
 from .aula_message_thread_models import AulaAttachmentKind, AulaMessage, AulaMessageAttachment, AulaMessagePreview, AulaMessageText, AulaMessageThread, AulaThreadRecipient, AulaThreadRegardingChild
-from .aula_open_enums import MESSAGE_TYPE
+from .aula_open_enums import MESSAGE_MEDIA_TYPE, MESSAGE_TYPE
 from .aula_parser import AulaParser
 
 class AulaMessageThreadParser(AulaParser):
@@ -99,6 +99,7 @@ class AulaMessageThreadParser(AulaParser):
             kind=kind,
             url=(url or None) if available else None,
             thumbnail_url=(media.get("largeThumbnailUrl") or media.get("thumbnailUrl") or None) if media else None,
+            media_type=MESSAGE_MEDIA_TYPE.read_nullable(media.get("mediaType")) if media else None,
         )
 
     @staticmethod

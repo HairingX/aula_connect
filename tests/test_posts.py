@@ -12,7 +12,7 @@ from aula_connect.api.models.aula_post_parser import AulaPostParser
 from aula_connect.api.responses.common_data import AulaStatusData
 from aula_connect.api.responses.get_all_posts_response import AulaGetPostByIdResponse, AulaPostData
 from aula_connect.api.responses.get_opening_hours_response import AulaGetClosedDaysResponse, AulaGetOpeningHoursResponse
-from aula_connect.api.module import AulaClosedDay, AulaOpeningDay, AulaOpeningHoursType, AulaPost, AulaPosts, AulaProxyClient
+from aula_connect.api.module import AulaClosedDay, AulaMediaType, AulaOpeningDay, AulaOpeningHoursType, AulaPost, AulaPosts, AulaProxyClient
 from aula_connect.testing import SimulatedAulaApi
 
 from test_capture import _client_run
@@ -43,9 +43,9 @@ def test_the_posts_are_read_with_the_guardian_s_and_the_children_s_ids_and_when_
     assert (post.is_important, post.important_from, post.important_to) == (True, date(2026, 11, 23), date(2026, 11, 27))
     assert (post.author, post.institution, post.groups) == ("Kontoret", "School", ["Hele skolen"])
     assert post.children == [11]
-    assert [(a.name, a.url, a.thumbnail_url, a.is_media) for a in post.attachments] == [
-        ("billede.jpg", "https://files.example.org/fil.jpg", "https://files.example.org/stor.jpg", True),
-        ("seddel.pdf", "https://files.example.org/seddel.pdf", None, False),
+    assert [(a.name, a.url, a.thumbnail_url, a.is_media, a.media_type) for a in post.attachments] == [
+        ("billede.jpg", "https://files.example.org/fil.jpg", "https://files.example.org/stor.jpg", True, AulaMediaType.IMAGE),
+        ("seddel.pdf", "https://files.example.org/seddel.pdf", None, False, None),
     ]
 
 

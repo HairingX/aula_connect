@@ -29,6 +29,7 @@ from aula_connect.api.models.aula_presence_plan_parser import AulaPresencePlanPa
 from aula_connect.api.models.aula_profile_parser import AulaProfileParser
 from aula_connect.api.models.aula_weekly_plan_parser import AulaWeeklyPlanParser
 from aula_connect.api.models.module import (
+    AulaMediaType,
     AulaCalendarEventType,
     AulaEventResponse,
     AulaLessonStatus,
@@ -179,6 +180,14 @@ def test_message_type_keeps_an_unknown_value() -> None:
     assert message("Poll").message_type == AulaUnknown("messaging.getMessagesForThread messageType", "Poll")
 
 
+@pytest.mark.parametrize("field", ["messaging.getMessagesForThread mediaType", "posts.getAllPosts mediaType"], ids=["message", "post"])
+def test_what_a_medium_attached_is_names_aulas_four_and_keeps_an_unknown_one(field: str) -> None:
+    read = READERS[field]
+    assert [read(name) for name in ("image", "video", "sound", "link")] == list(AulaMediaType)
+    assert read("hologram") == AulaUnknown(field, "hologram")
+    assert read(None) is None
+
+
 def test_event_response_names_aulas_five_answers_and_keeps_an_unknown_one() -> None:
     def response(answer: object) -> Any:
         invitee = {"instProfile": {"id": 5, "role": "guardian"}, "responseType": answer}
@@ -293,6 +302,17 @@ def _message_type(value: object) -> object:
     return message.message_type
 
 
+def _message_media_type(value: object) -> object:
+    attachment = AulaMessageThreadParser.parse_attachment(cast(Any, {"name": "Tur", "status": "available", "media": {"mediaType": value}}))
+    assert attachment is not None
+    return attachment.media_type
+
+
+def _post_media_type(value: object) -> object:
+    [attachment] = AulaPostParser.parse_post(cast(Any, {"id": 1, "attachments": [{"name": "Tur", "media": {"mediaType": value}}]})).attachments
+    return attachment.media_type
+
+
 def _notification_type(value: object) -> object:
     return _notification(notificationType=value).notification_type
 
@@ -305,6 +325,8 @@ READERS: dict[str, Callable[[object], object]] = {
     "presence.getOpeningHoursByInstitutionCodes type": _opening_day_kind,
     "/aulaapi/relatedweekplan/all type": _task_type,
     "messaging.getMessagesForThread messageType": _message_type,
+    "messaging.getMessagesForThread mediaType": _message_media_type,
+    "posts.getAllPosts mediaType": _post_media_type,
     "presence.getPresenceConfigurationByChildIds permission": _permission,
     "notifications.getNotificationsForActiveProfile notificationType": _notification_type,
 }
