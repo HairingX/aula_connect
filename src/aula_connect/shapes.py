@@ -52,17 +52,21 @@ def _named(request: str) -> bool:
     return not _NUMBER.search(request)
 
 
-def unknown(request: str, answer: Any) -> list[str]:
+def unknown(request: str, answer: Any, read: Shape | None = None) -> list[str]:
     """The places in `answer` to `request` that tell its shape changed, each with its type.
 
     A place tells it where it is a field the known shape lacks in an object it knows, or where it
     has a type other than null the known shape does not give it, though it gives it another. What
     lies under a place the known shape saw only as null is not known, and tells nothing. A request
     with no known shape has none.
+
+    Args:
+        read: places known though never seen, with the types they are read as.
     """
-    known = KNOWN.get(request)
-    if known is None:
+    seen_shape = KNOWN.get(request)
+    if seen_shape is None:
         return []
+    known = {**(read or {}), **seen_shape}
     found: list[str] = []
     for at, types in shapes(answer).items():
         if at in known:

@@ -16,13 +16,13 @@ import logging
 from time import monotonic
 from ..anomaly import Anomaly, AnomalyKind
 from ..capture import Recorder, endpoint
-from ..shapes import unknown
+from ..shapes import NOTIFICATIONS, unknown
 from ..http import HttpResponse, HttpSession
 from ..redact import redact
 from .aula_errors import AulaCredentialError, AulaApiError, ParseError, TimeSlotTakenError, WriteUnconfirmedError
 from .models.constants import AulaWidgetId
 from .models.aula_message_thread_models import AulaMessageType
-from .models.aula_notification_models import MODULE_AREAS, NotificationModule, NotificationType, opened_album, shown_media
+from .models.aula_notification_models import MODULE_AREAS, NotificationModule, NotificationType, fields_read, opened_album, shown_media
 from .aula_errors import NoSickReportRouteError, SickReportRouteNotSupportedError
 from .models.aula_calendar_models import AulaEventResponse
 from .models.aula_parser import now
@@ -103,6 +103,9 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_FIELDS_READ = fields_read()
+"""The fields of a notification this client reads, known though Aula was never seen to send some."""
 
 REQUEST_MAX_ATTEMPTS = 3
 """How many times a request is sent before a network or server error is given up on."""
@@ -307,7 +310,7 @@ class AulaProxyClient:
         except ValueError:
             return
         request = f"{method} {endpoint(url)}"
-        for place in unknown(request, answer):
+        for place in unknown(request, answer, _FIELDS_READ if request == NOTIFICATIONS else None):
             self._note(AnomalyKind.UNKNOWN_SHAPE, f"{request}: {place}")
 
     def _note_api_version(self) -> None:

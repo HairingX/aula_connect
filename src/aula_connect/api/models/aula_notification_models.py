@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, ClassVar
@@ -921,6 +921,31 @@ NOTIFICATION_MODELS: Mapping[NotificationEventType, type[AulaNotification]] = {
     kind.NOTIFICATION_EVENT_TYPE: kind for kind in _kinds(AulaNotification) if kind.NOTIFICATION_EVENT_TYPE is not None
 }
 """The model of each event type."""
+
+
+_SENT_AS: Mapping[str, tuple[str, str | None]] = {
+    "bool": ("bool", None), "bools": ("list", "bool"), "datetime": ("str", None), "enum": ("str", None),
+    "id": ("str", None), "int": ("int", None), "ints": ("list", "int"), "str": ("str", None),
+}
+"""What Aula sends for each way a field is read: its type, and that of a list's items."""
+
+
+def fields_read() -> dict[str, list[str]]:
+    """The places a model reads in Aula's list of notifications, each with the type it is read as,
+    such as "data[].documentId"."""
+    found: dict[str, list[str]] = {}
+    for model in {AulaNotification, *AREA_MODELS.values(), *NOTIFICATION_MODELS.values()}:
+        for item in fields(model):
+            *objects, name = item.metadata["aula"].split(".")
+            at = "data[]"
+            for part in objects:
+                at = f"{at}.{part}"
+                found[at] = ["object"]
+            sent, items = _SENT_AS[item.metadata["read"]]
+            found[f"{at}.{name}"] = [sent]
+            if items is not None:
+                found[f"{at}.{name}[]"] = [items]
+    return found
 
 
 def notification_model(area: object, event_type: object) -> type[AulaNotification]:

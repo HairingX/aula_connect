@@ -4218,6 +4218,9 @@
   "data[].albumName": [
    "null"
   ],
+  "data[].documentId": [
+   "int"
+  ],
   "data[].endDate": [
    "str"
   ],
