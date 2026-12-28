@@ -53,6 +53,7 @@ Read this before assuming anything about how Aula behaves, and add every new fin
 | Every unread indicator of the web app counts Badge notifications alone (`notificationType` Badge): the badges on its menu and widgets, the unread messages, presence, documents, a post's new mark and its comments. Alert notifications feed only the bell list. Aula clears by Badge, so an Alert can outlive its Badge. | 2026-12-01 | web app (`calculateBadges`, `getWidgetBadgeCount`, `messageNotifications`, `isNew`) | proven |
 | Only Badge notifications have been seen; no Alert. | 2026-11-27 to 2026-12-01 | diagnostics | seen |
 | `relatedChildInstitutionProfileId` and `relatedChildName` have been empty in every notification seen. | 2026-11-27 to 2026-12-01 | diagnostics | seen |
+| A new or changed secure document gives a `Documents` / `NewOrUpdatedSecureDocument` notification with the document's id as `documentId`, a number. | 2026-12-12 | a user's report (HairingX/ha_aula_connect#50) | seen |
 
 ## Calendar
 

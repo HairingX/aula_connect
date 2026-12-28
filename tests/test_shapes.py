@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from aula_connect.anomaly import AnomalyKind
+from aula_connect.api.models.aula_notification_models import fields_read
 from aula_connect.shapes import (
     KNOWN,
     KNOWN_KINDS,
@@ -202,6 +204,41 @@ def test_the_known_relations_name_places_and_never_a_value(place: str) -> None:
 def test_a_notification_of_a_post_is_a_known_shape() -> None:
     post = {"postId": 1, "postTitle": "Juleklip", "groupId": None, "groupName": None}
     assert unknown("GET notifications.getNotificationsForActiveProfile", {"data": [post]}) == []
+
+
+def _told_of(note: dict[str, object]) -> list[str]:
+    """What a client that read `note` among the notifications tells of the shape of Aula's answers."""
+    _, _, client, _, _ = _read_everything(notifications=[{"notificationId": "x:1:Badge", **note}])
+    return [found.detail for found in client.anomalies() if found.kind is AnomalyKind.UNKNOWN_SHAPE]
+
+
+def test_a_notification_of_a_secure_document_is_a_known_shape() -> None:
+    """As a user's client met it."""
+    assert _told_of({"notificationArea": "Documents", "notificationEventType": "NewOrUpdatedSecureDocument",
+                     "documentId": 1234567}) == []
+
+
+SENT: dict[str, object] = {"int": 1, "str": "x", "bool": True}
+
+
+def test_every_field_a_notification_is_read_into_is_known_seen_or_not() -> None:
+    note: dict[str, Any] = {}
+    for at, (sent,) in fields_read().items():
+        *objects, name = at.removeprefix("data[].").split(".")
+        inside = note
+        for part in objects:
+            inside = inside[part]
+        if name.endswith("[]"):
+            inside[name.removesuffix("[]")] = [SENT[sent]]
+        else:
+            inside[name] = {} if sent == "object" else [] if sent == "list" else SENT[sent]
+    assert {"commentId", "sharedGroupIds", "weekdayMask", "isAllDayEvent"} <= set(note)
+    assert _told_of(note) == []
+
+
+def test_a_field_of_a_notification_never_seen_is_told_where_it_is_new_or_of_another_type_than_it_is_read_as() -> None:
+    assert sorted(_told_of({"commentId": "1", "brandNew": 1})) == [
+        f"{NOTIFICATIONS}: data[].brandNew (int)", f"{NOTIFICATIONS}: data[].commentId (str)"]
 
 
 def test_the_responses_tell_the_shape_of_each_kind_of_notification_and_where_ids_were_seen_again() -> None:
