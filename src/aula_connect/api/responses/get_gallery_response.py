@@ -2,7 +2,7 @@
 
 from typing import List, NotRequired, TypedDict
 
-from .common_data import AulaStatusData
+from .common_data import AulaProfilePictureData, AulaStatusData
 
 
 class AulaGalleryProfileData(TypedDict):
@@ -10,6 +10,7 @@ class AulaGalleryProfileData(TypedDict):
     id: NotRequired[int|None]
     name: NotRequired[str|None]
     role: NotRequired[str|None]
+    profilePicture: NotRequired[AulaProfilePictureData|None]
 
 
 class AulaAlbumData(TypedDict):

@@ -22,6 +22,8 @@ class AulaContactChild:
     first_name: str
     relation: str
     """What the contact is to the child, in Aula's words, such as `Mor` (mother); empty where Aula does not say."""
+    picture_url: str | None = None
+    """Where their picture is, for a while: Aula's links expire; None where they have none."""
 
 
 @dataclass
@@ -38,6 +40,8 @@ class AulaContactGuardian:
     mobile_phone: str | None
     work_phone: str | None
     email: str | None
+    picture_url: str | None = None
+    """Where their picture is, for a while: Aula's links expire; None where they have none."""
 
 
 @dataclass
@@ -58,3 +62,5 @@ class AulaContact:
     """A guardian's children, as the list of guardians tells them."""
     guardians: List[AulaContactGuardian] = field(default_factory=lambda: list[AulaContactGuardian]())
     """A child's guardians, as the list of children tells them."""
+    picture_url: str | None = None
+    """Where their picture is, for a while: Aula's links expire; None where they have none."""

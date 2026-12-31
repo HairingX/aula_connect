@@ -25,6 +25,7 @@ from aula_connect.api.aula_errors import (
     WriteUnconfirmedError,
 )
 from aula_connect.api.aula_proxy_client import MESSAGE_MAX_LENGTH, _one_year_after
+from aula_connect.api.models.aula_message_thread_parser import AulaMessageThreadParser
 from aula_connect.api.models.aula_presence_parser import AulaPresenceParser
 from aula_connect.api.module import (
     AulaChildProfile,
@@ -36,6 +37,7 @@ from aula_connect.api.module import (
     AulaVacationRequestDetail,
     sick_route_of,
 )
+from aula_connect.api.responses.get_message_threads_response import AulaThreadRecipientData
 from aula_connect.api.responses.get_presence_configuration_by_child_ids_response import AulaGetPresenceConfigurationByChildIdsResponse
 from aula_connect.api.responses.get_vacation_announcements_by_children_response import AulaGetVacationAnnouncementsByChildrenResponse
 from aula_connect.api.responses.get_vacation_registration_response_response import AulaGetVacationRegistrationResponseResponse
@@ -660,6 +662,13 @@ def test_a_thread_is_marked_read_to_its_newest_message_as_aula_s_portal_does() -
         ("guardian", 21),
     ]
     assert _written(aula) == ["messaging.setLastReadMessage"]
+
+
+def test_who_wrote_a_message_has_their_picture_where_aula_has_one() -> None:
+    parse = AulaMessageThreadParser.parse_message_contact
+    contact: AulaThreadRecipientData = {"answerDirectlyName": "Lærer", "fullName": "Lærer", "metadata": ""}
+    assert parse({**contact, "profilePicture": {"url": "https://media.example/larer.jpg"}}).picture_url == "https://media.example/larer.jpg"
+    assert parse({**contact, "profilePicture": None}).picture_url is None
 
 
 def test_a_thread_with_nothing_to_read_is_not_marked_and_a_sensitive_one_is_not_read() -> None:

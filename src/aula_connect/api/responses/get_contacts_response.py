@@ -2,7 +2,7 @@
 
 from typing import List, NotRequired, TypedDict
 
-from .common_data import AulaStatusData
+from .common_data import AulaProfilePictureData, AulaStatusData
 
 
 class AulaContextGroupData(TypedDict):
@@ -47,6 +47,7 @@ class AulaContactData(TypedDict):
     workPhoneNumber: NotRequired[str|None]
     email: NotRequired[str|None]
     currentUserCanViewContactInformation: NotRequired[bool|None]
+    profilePicture: NotRequired[AulaProfilePictureData|None]
     relations: NotRequired[List["AulaContactData"]|None]
 
 

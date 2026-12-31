@@ -28,6 +28,8 @@ class AulaThreadRecipient:
     """Their role in Aula: "employee", "guardian" or "child"; empty where Aula does not say."""
     institution_profile_id: int | None = None
     """The institution profile whose mailbox it is, where Aula says."""
+    picture_url: str | None = None
+    """Where their picture is, for a while: Aula's links expire; None where Aula tells of none."""
 
 @dataclass
 class AulaMessageText:

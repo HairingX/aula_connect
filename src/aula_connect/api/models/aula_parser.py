@@ -5,6 +5,8 @@ import re
 import logging
 from typing import Any, List, TypeVar, cast
 
+from ..responses.common_data import AulaProfilePictureData
+
 _time_zone: tzinfo | None = None
 
 
@@ -97,6 +99,11 @@ class AulaParser:
         if value is None: return None
         if isinstance(value, bool): return value
         return value == True
+
+    @staticmethod
+    def _parse_picture_url(picture: AulaProfilePictureData | None) -> str | None:
+        """Where someone's picture is; None where Aula tells of none."""
+        return (picture or {}).get("url") or None
 
     @staticmethod
     def _parse_int(value: Any) -> int:

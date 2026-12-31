@@ -26,6 +26,7 @@ class AulaGalleryParser(AulaParser):
             created=parse._parse_nullable_datetime(album.get("creationDate") or None, fix_timezone=False),
             creator=(album.get("creator") or {}).get("name") or None,
             thumbnails=[url for url in album.get("thumbnailsUrls") or [] if url],
+            creator_picture_url=parse._parse_picture_url((album.get("creator") or {}).get("profilePicture")),
         )
 
     @staticmethod

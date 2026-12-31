@@ -24,6 +24,7 @@ class AulaMessageThreadParser(AulaParser):
             metadata = AulaMessageThreadParser._parse_str(data.get("metadata")),
             role = AulaMessageThreadParser._parse_str(owner.get("portalRole") or ""),
             institution_profile_id = AulaMessageThreadParser._parse_nullable_int(owner.get("id")),
+            picture_url = AulaMessageThreadParser._parse_picture_url(data.get("profilePicture")),
         )
         return result
 

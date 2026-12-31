@@ -2,7 +2,7 @@
 
 from typing import List, NotRequired, TypedDict
 
-from .common_data import AulaStatusData
+from .common_data import AulaProfilePictureData, AulaStatusData
 
 
 class AulaPostContentData(TypedDict):
@@ -40,6 +40,7 @@ class AulaPostInstitutionData(TypedDict):
 class AulaPostOwnerData(TypedDict):
     """Who wrote a post."""
     fullName: NotRequired[str|None]
+    profilePicture: NotRequired[AulaProfilePictureData|None]
     institution: NotRequired[AulaPostInstitutionData|None]
 
 
