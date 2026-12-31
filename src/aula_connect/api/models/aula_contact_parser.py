@@ -70,6 +70,7 @@ class AulaContactParser(AulaParser):
                     name=parse._parse_str(related.get("fullName")),
                     first_name=parse._parse_str(related.get("firstName")),
                     relation=parse._parse_str(related.get("relation")),
+                    picture_url=parse._parse_picture_url(related.get("profilePicture")),
                 )
                 for related in contact.get("relations") or []
                 if isinstance(related_id := related.get("id"), int) and related.get("role") == "child"
@@ -81,10 +82,12 @@ class AulaContactParser(AulaParser):
                     first_name=parse._parse_str(related.get("firstName")),
                     relation=parse._parse_str(related.get("relation")),
                     **parse._reach(related),
+                    picture_url=parse._parse_picture_url(related.get("profilePicture")),
                 )
                 for related in contact.get("relations") or []
                 if isinstance(related_id := related.get("id"), int) and related.get("role") == "guardian"
             ],
+            picture_url=parse._parse_picture_url(contact.get("profilePicture")),
         )
 
     @staticmethod

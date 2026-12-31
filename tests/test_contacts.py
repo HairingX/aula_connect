@@ -13,6 +13,7 @@ from aula_connect.api.aula_proxy_client import AulaProxyClient, CONTACT_PAGE
 from aula_connect.api.models.aula_contact_parser import AulaContactParser
 from aula_connect.api.module import AulaContact, AulaContactChild, AulaContactGuardian, AulaGroup
 from aula_connect.api.responses.common_data import AulaStatusData
+from aula_connect.api.responses.get_contacts_response import AulaContactData
 from aula_connect.testing import SimulatedAulaApi
 
 from test_capture import END, START, _client_run
@@ -92,6 +93,17 @@ def test_a_group_s_children_are_read_with_their_guardians_and_how_to_reach_them_
             ],
         )
     ]
+
+
+def test_the_people_of_a_contact_list_have_their_pictures_where_aula_has_one() -> None:
+    parse = AulaContactParser.parse_contact
+    related: AulaContactData = {"id": 42, "fullName": "Kim Sample", "firstName": "Kim", "relation": "Mor", "profilePicture": {"id": 7, "url": "https://media.example/kim.jpg?sig=a"}}
+    child = parse({"id": 52, "role": "child", "profilePicture": {"id": 8, "url": "https://media.example/ida.jpg?sig=a"}, "relations": [{**related, "role": "guardian"}]})
+    assert child.picture_url == "https://media.example/ida.jpg?sig=a"
+    assert [guardian.picture_url for guardian in child.guardians] == ["https://media.example/kim.jpg?sig=a"]
+    guardian = parse({"id": 41, "role": "guardian", "profilePicture": None, "relations": [{**related, "role": "child"}]})
+    assert guardian.picture_url is None
+    assert [each.picture_url for each in guardian.children] == ["https://media.example/kim.jpg?sig=a"]
 
 
 def test_a_guardian_who_lets_aula_show_nothing_is_listed_by_name_and_relation_alone() -> None:

@@ -55,6 +55,7 @@ class AulaPostParser(AulaParser):
                 child_id for related in post.get("relatedProfiles") or []
                 if related.get("role") == "child" and isinstance(child_id := related.get("id"), int)
             ],
+            author_picture_url=parse._parse_picture_url(owner.get("profilePicture")),
         )
 
     @staticmethod

@@ -2,7 +2,7 @@
 
 from typing import List, NotRequired, TypedDict
 
-from .common_data import AulaStatusData
+from .common_data import AulaProfilePictureData, AulaStatusData
 
 class AulaMessageTextData(TypedDict):
     """The text of a message."""
@@ -19,6 +19,7 @@ class AulaThreadRecipientData(TypedDict):
     fullName: str
     metadata: str
     mailBoxOwner: NotRequired[AulaMailBoxOwnerData|None]
+    profilePicture: NotRequired[AulaProfilePictureData|None]
 
 class AulaThreadChildData(TypedDict):
     """A child a thread is about."""

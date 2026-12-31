@@ -174,8 +174,11 @@ not send is refused with `ValueError`, before anything is sent.
   them - address, phone numbers and email, left out where Aula says the user may not see them -
   read 20 at a time as Aula's portal does; `get_contacts(group_id, "child")` the group's children
   instead, as Aula's portal lists them first, each with its `guardians`, what each is to the child
-  and how to reach them, the same way. They hold other families' personal data: what reads
-  them keeps them no longer than it shows them, and the client keeps no answer of them but those
+  and how to reach them, the same way. Each person has the address of their picture
+  (`picture_url`), as the sender of a message has, a post's author (`author_picture_url`) and
+  who made an album (`creator_picture_url`): Aula's own link, which expires, or None where they
+  have no picture. The contact lists hold other families' personal data: what
+  reads them keeps them no longer than it shows them, and the client keeps no answer of them but those
   `read_everything` and `read` read, until `responses` or `read` has given them.
 - **Messages.** `get_message_threads()` gives the newest page of threads, and
   `threads_about(child, wanted=())` those about the child, in Aula's order, then those of

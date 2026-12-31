@@ -55,6 +55,12 @@ def test_a_post_without_its_fields_is_read_with_none_and_nothing() -> None:
     assert AulaPostParser.parse_posts_response({"data": {}, "status": {"code": 0, "message": "OK"}, "version": 25}) == AulaPosts([], None, False)
 
 
+def test_a_post_s_author_has_their_picture_where_aula_has_one() -> None:
+    post = AulaPostParser.parse_post({"id": 1, "ownerProfile": {"fullName": "Karen Lund", "profilePicture": {"url": "https://media.example/karen.jpg"}}})
+    assert post.author_picture_url == "https://media.example/karen.jpg"
+    assert AulaPostParser.parse_post({"id": 1, "ownerProfile": {"profilePicture": {"url": None}}}).author_picture_url is None
+
+
 def test_the_closed_days_and_the_hours_are_read_for_the_children_s_institutions() -> None:
     async def act(client: AulaClient, aula: SimulatedAulaApi) -> tuple[list[AulaClosedDay], list[AulaOpeningDay], list[str]]:
         children = AulaProxyClient.flatten_children((await client.login()).profiles)

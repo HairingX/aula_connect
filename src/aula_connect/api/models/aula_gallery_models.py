@@ -16,6 +16,8 @@ class AulaAlbum:
     """Who made it, by name."""
     thumbnails: List[str]
     """Small pictures of some of its pictures, for a while: Aula's links expire."""
+    creator_picture_url: str | None = None
+    """Where the picture of who made it is, for a while; None where they have none."""
 
 
 @dataclass

@@ -52,6 +52,8 @@ class AulaPost:
     comment_count: int
     children: List[int] = field(default_factory=lambda: list[int]())
     """The institution profile ids of the user's children it concerns, as Aula relates it to them."""
+    author_picture_url: str | None = None
+    """Where the author's picture is, for a while: Aula's links expire; None where they have none."""
 
 
 @dataclass
